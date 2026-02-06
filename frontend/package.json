@@ -38,7 +38,7 @@
     "katex": "^0.16.27",
     "plotly.js-dist-min": "^2.27.0",
     "primeicons": "^6.0.1",
-    "primeng": "^15.4.1",
+    "primeng": "^16.9.1",
     "rxjs": "^7.5.7",
     "tslib": "^2.3.0",
     "zone.js": "~0.13.3"
