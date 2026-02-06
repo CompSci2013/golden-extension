@@ -17,7 +17,7 @@ import {
 import { Params } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { MessageService } from 'primeng/api';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
 import {
   GoldenLayout,
@@ -116,6 +116,9 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
   private hostBoundingClientRect!: DOMRect;
   private layoutSave$ = new Subject<void>();
 
+  // Track popped out panels with observable for child component reactivity
+  private poppedOutPanels$ = new BehaviorSubject<Set<string>>(new Set());
+
   constructor(
     @Inject(DOMAIN_CONFIG) domainConfig: DomainConfig<any, any, any>,
     public resourceService: ResourceManagementService<TFilters, TData, TStatistics>,
@@ -148,7 +151,11 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
 
     this.popOutManager.closed$
       .pipe(takeUntil(this.destroy$))
-      .subscribe(() => {
+      .subscribe((panelId) => {
+        // Update the observable to notify child components
+        const currentPanels = new Set(this.poppedOutPanels$.value);
+        currentPanels.delete(panelId);
+        this.poppedOutPanels$.next(currentPanels);
         this.cdr.markForCheck();
       });
 
@@ -225,6 +232,11 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
       )
       .subscribe(() => {
         try {
+          // Don't save while a panel is maximized - the layout structure is temporary
+          if (this.goldenLayout.maximisedStack) {
+            return;
+          }
+
           const config = this.goldenLayout.saveLayout();
           // Only save if we have a valid root with content
           if (config && config.root && config.root.content && config.root.content.length > 0) {
@@ -283,6 +295,7 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
 
     // Set up virtual component positioning
     container.virtualRectingRequiredEvent = () => {
+      this.updateHostBoundingRect();
       this.positionElement(container, panelRef.element);
     };
 
@@ -441,6 +454,7 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
     componentRef.setInput('domainConfig', this.domainConfig);
     componentRef.setInput('chartIds', chartIds);
     componentRef.setInput('isPanelPoppedOut', this.isPanelPoppedOut.bind(this));
+    componentRef.setInput('poppedOutPanels$', this.poppedOutPanels$.asObservable());
 
     // Subscribe to outputs
     componentRef.instance.chartPopOut
@@ -465,6 +479,7 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
     componentRef.setInput('domainConfig', this.domainConfig);
     componentRef.setInput('chartIds', chartIds);
     componentRef.setInput('isPanelPoppedOut', this.isPanelPoppedOut.bind(this));
+    componentRef.setInput('poppedOutPanels$', this.poppedOutPanels$.asObservable());
 
     // Subscribe to outputs
     componentRef.instance.chartPopOut
@@ -536,8 +551,10 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
   private positionElement(container: ComponentContainer, element: HTMLElement): void {
     const containerBounds = container.element.getBoundingClientRect();
 
-    const left = containerBounds.left - this.hostBoundingClientRect.left;
-    const top = containerBounds.top - this.hostBoundingClientRect.top;
+    // Calculate position relative to host, accounting for scroll
+    const hostElement = this.goldenLayoutContainer.nativeElement;
+    const left = containerBounds.left - this.hostBoundingClientRect.left + hostElement.scrollLeft;
+    const top = containerBounds.top - this.hostBoundingClientRect.top + hostElement.scrollTop;
 
     element.style.left = `${left}px`;
     element.style.top = `${top}px`;
@@ -635,7 +652,8 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
         ]
       },
       header: {
-        popout: false // Disable built-in popout, we use our own
+        popout: false, // Disable built-in popout, we use our own PopOutManagerService
+        maximise: false // Disable maximize - has issues with virtual component positioning
       }
     };
   }
@@ -659,13 +677,23 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
 
   onChartPopOut(chartId: string): void {
     const panelId = `chart-${chartId}`;
-    this.popOutManager.openPopOut(panelId, 'chart');
+    if (this.popOutManager.openPopOut(panelId, 'chart')) {
+      // Update the observable to notify child components
+      const currentPanels = new Set(this.poppedOutPanels$.value);
+      currentPanels.add(panelId);
+      this.poppedOutPanels$.next(currentPanels);
+    }
     this.cdr.markForCheck();
   }
 
   onDockviewChartPopOut(chartId: string): void {
     const panelId = `dockview-chart-${chartId}`;
-    this.popOutManager.openPopOut(panelId, 'chart');
+    if (this.popOutManager.openPopOut(panelId, 'chart')) {
+      // Update the observable to notify child components
+      const currentPanels = new Set(this.poppedOutPanels$.value);
+      currentPanels.add(panelId);
+      this.poppedOutPanels$.next(currentPanels);
+    }
     this.cdr.markForCheck();
   }
 

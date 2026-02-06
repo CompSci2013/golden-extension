@@ -92,6 +92,12 @@ export class StatisticsPanel2Component implements OnInit, OnDestroy {
    */
   @Input() isPanelPoppedOut: (panelId: string) => boolean = () => false;
 
+  /**
+   * Observable of popped out panel IDs for reactive updates
+   * When this emits, we trigger change detection to update the view
+   */
+  @Input() poppedOutPanels$?: Observable<Set<string>>;
+
   // ============================================================================
   // Outputs
   // ============================================================================
@@ -149,6 +155,15 @@ export class StatisticsPanel2Component implements OnInit, OnDestroy {
       this.chartOrder = this.getChartIdsForStatisticsPanel(componentId);
     } else if (this.domainConfig.chartDataSources) {
       this.chartOrder = Object.keys(this.domainConfig.chartDataSources);
+    }
+
+    // Subscribe to popped out panels changes to trigger re-render
+    if (this.poppedOutPanels$) {
+      this.poppedOutPanels$
+        .pipe(takeUntil(this.destroy$))
+        .subscribe(() => {
+          this.cdr.markForCheck();
+        });
     }
   }
 

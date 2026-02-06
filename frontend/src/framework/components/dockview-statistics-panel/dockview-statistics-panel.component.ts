@@ -24,7 +24,7 @@ import {
   ViewEncapsulation,
   QueryList
 } from '@angular/core';
-import { Subject } from 'rxjs';
+import { Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { createDockview, DockviewApi, IContentRenderer, themeDark } from 'dockview-core';
@@ -85,6 +85,12 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
    * Uses dockview-chart- prefix for chart panel IDs.
    */
   @Input() isPanelPoppedOut: (panelId: string) => boolean = () => false;
+
+  /**
+   * Observable of popped out panel IDs for reactive updates
+   * When this emits, we trigger change detection to update the view
+   */
+  @Input() poppedOutPanels$?: Observable<Set<string>>;
 
   // ============================================================================
   // Outputs
@@ -163,6 +169,15 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
         this.highlights = highlights;
         this.cdr.markForCheck();
       });
+
+    // Subscribe to popped out panels changes to trigger re-render
+    if (this.poppedOutPanels$) {
+      this.poppedOutPanels$
+        .pipe(takeUntil(this.destroy$))
+        .subscribe(() => {
+          this.cdr.markForCheck();
+        });
+    }
   }
 
   ngAfterViewInit(): void {
