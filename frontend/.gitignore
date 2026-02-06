@@ -29,6 +29,9 @@ yarn-error.log
 !.vscode/extensions.json
 .history/*
 
+# Auto-generated files
+/src/environments/git-info.ts
+
 # Miscellaneous
 /.angular/cache
 .sass-cache/

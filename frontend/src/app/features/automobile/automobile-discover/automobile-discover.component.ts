@@ -44,6 +44,18 @@ import { DynamicResultsTableComponent } from '../../../../framework/components/d
 import { QueryControlComponent } from '../../../../framework/components/query-control/query-control.component';
 import { TooltipModule } from 'primeng/tooltip';
 import { ButtonModule } from 'primeng/button';
+import { CollapsiblePanelWrapperComponent } from '../../../../framework/components/collapsible-panel-wrapper/collapsible-panel-wrapper.component';
+
+/**
+ * Panel configuration for the collapsible wrapper
+ */
+interface PanelConfig {
+  panelId: string;
+  title: string;
+  panelType: string;
+  showPopOut: boolean;
+  defaultCollapsed: boolean;
+}
 
 /**
  * GoldenLayout panel component type names
@@ -62,7 +74,8 @@ const GL_COMPONENT_TYPES = {
  */
 interface PanelRef {
   element: HTMLElement;
-  componentRef?: ComponentRef<any>;
+  wrapperRef?: ComponentRef<CollapsiblePanelWrapperComponent>;
+  contentRef?: ComponentRef<any>;
   destroy: () => void;
 }
 
@@ -94,7 +107,8 @@ interface PanelRef {
     DockviewStatisticsPanelComponent,
     BaseChartComponent,
     DynamicResultsTableComponent,
-    QueryControlComponent
+    QueryControlComponent,
+    CollapsiblePanelWrapperComponent
   ]
 })
 export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistics = any>
@@ -118,6 +132,52 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
 
   // Track popped out panels with observable for child component reactivity
   private poppedOutPanels$ = new BehaviorSubject<Set<string>>(new Set());
+
+  // Panel configurations for collapsible wrappers
+  private readonly panelConfigs: { [key: string]: PanelConfig } = {
+    [GL_COMPONENT_TYPES.QUERY_CONTROL]: {
+      panelId: 'query-control',
+      title: 'Query Control',
+      panelType: 'query-control',
+      showPopOut: true,
+      defaultCollapsed: false
+    },
+    [GL_COMPONENT_TYPES.PICKER]: {
+      panelId: 'manufacturer-model-picker',
+      title: 'Manufacturer-Model Picker',
+      panelType: 'picker',
+      showPopOut: true,
+      defaultCollapsed: true
+    },
+    [GL_COMPONENT_TYPES.STATISTICS]: {
+      panelId: 'statistics-1',
+      title: 'Statistics',
+      panelType: 'statistics-2',
+      showPopOut: true,
+      defaultCollapsed: false
+    },
+    [GL_COMPONENT_TYPES.DOCKVIEW_STATISTICS]: {
+      panelId: 'dockview-statistics',
+      title: 'Dockview Statistics',
+      panelType: 'dockview-statistics',
+      showPopOut: true,
+      defaultCollapsed: false
+    },
+    [GL_COMPONENT_TYPES.CHART]: {
+      panelId: 'chart',
+      title: 'Chart',
+      panelType: 'chart',
+      showPopOut: true,
+      defaultCollapsed: false
+    },
+    [GL_COMPONENT_TYPES.RESULTS_TABLE]: {
+      panelId: 'results-table',
+      title: 'Results Table',
+      panelType: 'basic-results',
+      showPopOut: true,
+      defaultCollapsed: false
+    }
+  };
 
   constructor(
     @Inject(DOMAIN_CONFIG) domainConfig: DomainConfig<any, any, any>,
@@ -315,7 +375,7 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
     this.positionElement(container, panelRef.element);
 
     return {
-      component: panelRef.componentRef?.instance,
+      component: panelRef.contentRef?.instance,
       virtual: true
     };
   }
@@ -332,65 +392,120 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
   }
 
   /**
-   * Create a panel with Angular component
+   * Create a panel with Angular component wrapped in CollapsiblePanelWrapper
    */
   private createPanel(componentType: string, componentState: any): PanelRef {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'gl-panel-wrapper';
-    wrapper.style.cssText = 'position: absolute; overflow: auto; background: #252526; padding: 8px;';
+    const container = document.createElement('div');
+    container.className = 'gl-panel-wrapper';
+    container.style.cssText = 'position: absolute; overflow: hidden; background: #252526;';
 
-    let componentRef: ComponentRef<any> | undefined;
+    // Get panel configuration
+    const config = this.panelConfigs[componentType];
+    if (!config) {
+      console.warn(`Unknown component type: ${componentType}`);
+      const placeholder = document.createElement('div');
+      placeholder.textContent = `Unknown component: ${componentType}`;
+      container.appendChild(placeholder);
+      return {
+        element: container,
+        destroy: () => container.remove()
+      };
+    }
+
+    // For chart panels, use the chartId from state to create unique panel IDs
+    let panelId = config.panelId;
+    let title = config.title;
+    if (componentType === GL_COMPONENT_TYPES.CHART && componentState?.chartId) {
+      panelId = `chart-${componentState.chartId}`;
+      title = componentState.chartId === 'body-class' ? 'Vehicles by Body Class' : 'Vehicles by Year';
+    }
+
+    // Create the collapsible wrapper component
+    const wrapperRef = createComponent(CollapsiblePanelWrapperComponent, {
+      environmentInjector: this.environmentInjector,
+      elementInjector: this.injector
+    });
+
+    // Set wrapper inputs
+    wrapperRef.setInput('panelId', panelId);
+    wrapperRef.setInput('title', title);
+    wrapperRef.setInput('showPopOut', config.showPopOut);
+    wrapperRef.setInput('defaultCollapsed', config.defaultCollapsed);
+    wrapperRef.setInput('isPoppedOut', this.isPanelPoppedOut(panelId));
+
+    // Subscribe to wrapper outputs
+    wrapperRef.instance.popOutClick
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((id: string) => this.popOutPanel(id, config.panelType));
+
+    // Create the content component
+    let contentRef: ComponentRef<any> | undefined;
 
     switch (componentType) {
       case GL_COMPONENT_TYPES.QUERY_CONTROL:
-        componentRef = this.createQueryControlComponent();
+        contentRef = this.createQueryControlComponent();
         break;
 
       case GL_COMPONENT_TYPES.PICKER:
-        componentRef = this.createPickerComponent();
+        contentRef = this.createPickerComponent();
         break;
 
       case GL_COMPONENT_TYPES.STATISTICS:
-        componentRef = this.createStatisticsComponent(componentState);
+        contentRef = this.createStatisticsComponent(componentState);
         break;
 
       case GL_COMPONENT_TYPES.DOCKVIEW_STATISTICS:
-        componentRef = this.createDockviewStatisticsComponent(componentState);
+        contentRef = this.createDockviewStatisticsComponent(componentState);
         break;
 
       case GL_COMPONENT_TYPES.CHART:
-        componentRef = this.createChartComponent(componentState);
+        contentRef = this.createChartComponent(componentState);
         break;
 
       case GL_COMPONENT_TYPES.RESULTS_TABLE:
-        componentRef = this.createResultsTableComponent();
+        contentRef = this.createResultsTableComponent();
         break;
-
-      default:
-        console.warn(`Unknown component type: ${componentType}`);
-        const placeholder = document.createElement('div');
-        placeholder.textContent = `Unknown component: ${componentType}`;
-        wrapper.appendChild(placeholder);
     }
 
-    if (componentRef) {
-      // Attach to Angular's application ref for change detection
-      this.appRef.attachView(componentRef.hostView);
+    // Attach wrapper to Angular's application ref
+    this.appRef.attachView(wrapperRef.hostView);
 
-      // Get the root element and append to wrapper
-      const element = componentRef.location.nativeElement as HTMLElement;
-      wrapper.appendChild(element);
+    // Get the wrapper element
+    const wrapperElement = wrapperRef.location.nativeElement as HTMLElement;
+    wrapperElement.style.cssText = 'height: 100%; width: 100%; display: flex; flex-direction: column;';
+
+    // If we have content, project it into the wrapper's ng-content
+    if (contentRef) {
+      this.appRef.attachView(contentRef.hostView);
+      const contentElement = contentRef.location.nativeElement as HTMLElement;
+
+      // Find the panel-content div inside the wrapper and append content to it
+      // We need to wait for the wrapper to be rendered, so we use a small timeout
+      setTimeout(() => {
+        const panelContent = wrapperElement.querySelector('.panel-content');
+        if (panelContent) {
+          panelContent.appendChild(contentElement);
+        } else {
+          // Fallback: append directly to wrapper
+          wrapperElement.appendChild(contentElement);
+        }
+      }, 0);
     }
+
+    container.appendChild(wrapperElement);
 
     return {
-      element: wrapper,
-      componentRef,
+      element: container,
+      wrapperRef,
+      contentRef,
       destroy: () => {
-        wrapper.remove();
-        if (componentRef) {
-          this.appRef.detachView(componentRef.hostView);
-          componentRef.destroy();
+        container.remove();
+        if (contentRef) {
+          this.appRef.detachView(contentRef.hostView);
+          contentRef.destroy();
         }
+        this.appRef.detachView(wrapperRef.hostView);
+        wrapperRef.destroy();
       }
     };
   }

@@ -10,6 +10,7 @@ import { ToastModule } from 'primeng/toast';
 import { DomainConfigRegistry } from '../framework/services';
 import { DOMAIN_PROVIDERS } from '../domain-config/domain-providers';
 import packageJson from '../../package.json';
+import { gitInfo } from '../environments/git-info';
 
 /**
  * Root Application Component (AppComponent)
@@ -55,6 +56,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   title = 'generic-prime';
   version = packageJson.version;
+  gitBranch = gitInfo.branch;
   isPopOut = false;
 
   domainMenuItems: MenuItem[] = [

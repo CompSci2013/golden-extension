@@ -1,12 +1,15 @@
 {
   "name": "frontend",
-  "version": "14.0.0",
+  "version": "17.0.0",
   "scripts": {
     "ng": "ng",
+    "prebuild": "node scripts/generate-git-info.js",
+    "prestart": "node scripts/generate-git-info.js",
     "start": "ng serve",
     "build": "ng build",
-    "watch": "ng build --watch --configuration development",
+    "watch": "node scripts/generate-git-info.js && ng build --watch --configuration development",
     "test": "npx playwright test",
+    "predev:server": "node scripts/generate-git-info.js",
     "dev:server": "ng serve --host 0.0.0.0 --port 4205",
     "dev:all": "concurrently --names DEV,TEST,REPORT --prefix-colors cyan,green,yellow \"ng serve --host 0.0.0.0 --port 4205\" \"npx playwright test\" \"npx playwright show-report --host 0.0.0.0\"",
     "test:e2e": "npx playwright test",
