@@ -22,7 +22,9 @@ import {
   PickerSelectionEvent,
   PickerState
 } from '../../models/picker-config.interface';
+import { PopOutMessageType } from '../../models/popout.interface';
 import { PickerConfigRegistry } from '../../services/picker-config-registry.service';
+import { PopOutContextService } from '../../services/popout-context.service';
 import { ResourceManagementService } from '../../services/resource-management.service';
 import { UrlStateService } from '../../services/url-state.service';
 import { MessageModule } from 'primeng/message';
@@ -107,6 +109,7 @@ export class BasePickerComponent<T> implements OnInit, OnDestroy, AfterViewInit 
     private urlState: UrlStateService,
     private cdr: ChangeDetectorRef,
     private elementRef: ElementRef,
+    private popOutContext: PopOutContextService,
     @Optional() private resourceService?: ResourceManagementService<any, any, any>
   ) {}
 
@@ -157,12 +160,23 @@ export class BasePickerComponent<T> implements OnInit, OnDestroy, AfterViewInit 
 
   /**
    * Load configuration from registry or direct input
+   *
+   * In popout mode, derives configId from route context:
+   * URL: /popout/:gridId/:panelId/:type
+   * configId = `${gridId}-${panelId}` (e.g., "automobile-discover-manufacturer-model-picker")
    */
   private loadConfiguration(): void {
     if (this.config) {
       this.activeConfig = this.config;
     } else if (this.configId) {
       this.activeConfig = this.registry.get<T>(this.configId);
+    } else {
+      // Popout mode: derive configId from route context
+      const context = this.popOutContext.getContext();
+      if (context?.isPopOut && context.gridId && context.panelId) {
+        const derivedConfigId = `${context.gridId}-${context.panelId}`;
+        this.activeConfig = this.registry.get<T>(derivedConfigId);
+      }
     }
   }
 
@@ -489,6 +503,8 @@ export class BasePickerComponent<T> implements OnInit, OnDestroy, AfterViewInit 
 
   /**
    * Emit selection change event
+   * In popout mode: sends PICKER_SELECTION_CHANGE message via BroadcastChannel
+   * In main window: emits selectionChange event for parent to handle
    */
   private emitSelectionChange(): void {
     const config = this.activeConfig!;
@@ -501,7 +517,20 @@ export class BasePickerComponent<T> implements OnInit, OnDestroy, AfterViewInit 
       urlValue
     };
 
-    this.selectionChange.emit(event);
+    if (this.popOutContext.isInPopOut()) {
+      // In popout: send message to main window via BroadcastChannel
+      this.popOutContext.sendMessage({
+        type: PopOutMessageType.PICKER_SELECTION_CHANGE,
+        payload: {
+          urlParam: config.selection.urlParam,
+          urlValue: urlValue
+        },
+        timestamp: Date.now()
+      });
+    } else {
+      // In main window: emit event for parent component
+      this.selectionChange.emit(event);
+    }
   }
 
   /**

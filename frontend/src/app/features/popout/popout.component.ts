@@ -19,6 +19,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  Injector,
   OnDestroy,
   OnInit
 } from '@angular/core';
@@ -30,9 +31,11 @@ import {
   PopOutMessageType
 } from '../../../framework/models/popout.interface';
 import { DomainConfigRegistry } from '../../../framework/services/domain-config-registry.service';
+import { PickerConfigRegistry } from '../../../framework/services/picker-config-registry.service';
 import { PopOutContextService } from '../../../framework/services/popout-context.service';
 import { ResourceManagementService } from '../../../framework/services/resource-management.service';
 import { IS_POPOUT_TOKEN } from '../../../framework/tokens/popout.token';
+import { createAutomobilePickerConfigs } from '../../../domain-config/automobile/configs/automobile.picker-configs';
 
 @Component({
   selector: 'app-popout',
@@ -58,7 +61,9 @@ export class PopoutComponent implements OnInit, OnDestroy {
     private popOutContext: PopOutContextService,
     private cdr: ChangeDetectorRef,
     private resourceService: ResourceManagementService<any, any, any>,
-    private domainRegistry: DomainConfigRegistry
+    private domainRegistry: DomainConfigRegistry,
+    private pickerRegistry: PickerConfigRegistry,
+    private injector: Injector
   ) {}
 
   ngOnInit(): void {
@@ -72,6 +77,10 @@ export class PopoutComponent implements OnInit, OnDestroy {
 
       // Set active domain so child components can use domainRegistry.getActive()
       this.domainRegistry.setActive(domainName);
+
+      // Register picker configs for this domain
+      // configIdPrefix must match the gridId so derived configId works correctly
+      this.registerPickerConfigs(domainName, gridId);
 
       // Initialize popout context for BroadcastChannel communication
       this.popOutContext.initializeAsPopOut(componentId);
@@ -108,5 +117,17 @@ export class PopoutComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  /**
+   * Register picker configs based on domain
+   * Uses the gridId as configIdPrefix to match how main window registers configs
+   */
+  private registerPickerConfigs(domainName: string, gridId: string): void {
+    if (domainName === 'automobile') {
+      const configs = createAutomobilePickerConfigs(this.injector, gridId);
+      this.pickerRegistry.registerMultiple(configs);
+    }
+    // Add other domains here as needed
   }
 }

@@ -9,27 +9,46 @@ import {
   Output
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import { Subject } from 'rxjs';
-import { take, takeUntil } from 'rxjs/operators';
+import { takeUntil } from 'rxjs/operators';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
 import { UserPreferencesService } from '../../services/user-preferences.service';
 
 /**
- * Collapsible Panel Wrapper Component
+ * Collapsible Panel Wrapper Component (Trial 004 v2.0)
  *
- * Wraps panel content to provide collapse/expand functionality within GoldenLayout.
- * This enables the hybrid approach where GoldenLayout manages layout positioning
- * while this component provides individual panel collapse/expand and pop-out controls.
+ * Wraps panel content to provide collapse/expand and resize functionality with CDK drag-drop support.
+ * Used in a vertical panel stack where:
+ * - Panels can be collapsed to just their header (freeing vertical space)
+ * - Panels can be resized by dragging the bottom edge
+ * - Panels can be reordered via drag-drop (drag handle on left)
+ * - Panels can be popped out to separate windows
+ *
+ * Enhancements in v2.0:
+ * - Resize handle at bottom of panel for height adjustment
+ * - Height persistence via UserPreferencesService
+ * - Minimum height constraint
  */
 @Component({
   selector: 'app-collapsible-panel-wrapper',
   standalone: true,
   template: `
-    <div class="collapsible-panel" [class.collapsed]="isCollapsed">
-      <!-- Panel Header -->
+    <div
+      class="collapsible-panel"
+      [class.collapsed]="isCollapsed"
+      [style.height.px]="isCollapsed ? null : currentHeight">
+
+      <!-- Panel Header with Drag Handle -->
       <div class="panel-header">
+        <!-- Drag Handle (left side) -->
+        <div class="drag-handle" cdkDragHandle pTooltip="Drag to reorder" tooltipPosition="right">
+          <i class="pi pi-bars"></i>
+        </div>
+
         <span class="panel-title">{{ title }}</span>
+
         <div class="panel-actions">
           <button
             pButton
@@ -54,44 +73,79 @@ import { UserPreferencesService } from '../../services/user-preferences.service'
         </div>
       </div>
 
-      <!-- Panel Content (always rendered, hidden when collapsed via CSS) -->
-      <div class="panel-content" [class.hidden]="isCollapsed">
-        @if (!isPoppedOut) {
-          <ng-content></ng-content>
-        } @else {
-          <div class="popout-placeholder">
-            <i class="pi pi-external-link"></i>
-            <span>{{ title }} is open in a separate window</span>
-          </div>
-        }
-      </div>
+      <!-- Panel Content (hidden when collapsed) -->
+      @if (!isCollapsed) {
+        <div class="panel-content">
+          @if (!isPoppedOut) {
+            <ng-content></ng-content>
+          } @else {
+            <div class="popout-placeholder">
+              <i class="pi pi-external-link"></i>
+              <span>{{ title }} is open in a separate window</span>
+            </div>
+          }
+        </div>
+
+        <!-- Resize Handle -->
+        <div
+          class="resize-handle"
+          (mousedown)="startResize($event)"
+          pTooltip="Drag to resize"
+          tooltipPosition="bottom">
+        </div>
+      }
     </div>
   `,
   styles: [`
     .collapsible-panel {
       display: flex;
       flex-direction: column;
-      height: 100%;
       background: #252526;
       border-radius: 4px;
       overflow: hidden;
+      border: 1px solid #3c3c3c;
+      min-height: fit-content;
 
       &.collapsed {
-        height: auto;
+        /* When collapsed, panel is just the header */
+        height: auto !important;
       }
     }
 
     .panel-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
       padding: 0.5rem 0.75rem;
       background: #2d2d2d;
       border-bottom: 1px solid #3c3c3c;
       flex-shrink: 0;
+      gap: 0.5rem;
+    }
+
+    .drag-handle {
+      cursor: grab;
+      padding: 0.25rem;
+      opacity: 0.5;
+      transition: opacity 0.2s;
+      display: flex;
+      align-items: center;
+
+      &:hover {
+        opacity: 1;
+      }
+
+      &:active {
+        cursor: grabbing;
+      }
+
+      i {
+        font-size: 0.875rem;
+        color: #888;
+      }
     }
 
     .panel-title {
+      flex: 1;
       font-size: 0.875rem;
       font-weight: 600;
       color: #ffffff;
@@ -127,9 +181,24 @@ import { UserPreferencesService } from '../../services/user-preferences.service'
       flex: 1;
       overflow: auto;
       padding: 0.5rem;
+      min-height: 50px;
+    }
 
-      &.hidden {
-        display: none;
+    .resize-handle {
+      height: 6px;
+      background: transparent;
+      cursor: ns-resize;
+      transition: background 0.2s;
+      flex-shrink: 0;
+
+      &:hover {
+        background: var(--primary-color, #007bff);
+        opacity: 0.5;
+      }
+
+      &:active {
+        background: var(--primary-color, #007bff);
+        opacity: 0.7;
       }
     }
 
@@ -144,7 +213,6 @@ import { UserPreferencesService } from '../../services/user-preferences.service'
       border-radius: 4px;
       color: #888;
       font-style: italic;
-      height: 100%;
 
       i {
         font-size: 1.25rem;
@@ -157,7 +225,7 @@ import { UserPreferencesService } from '../../services/user-preferences.service'
     }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ButtonModule, TooltipModule]
+  imports: [CommonModule, CdkDragHandle, ButtonModule, TooltipModule]
 })
 export class CollapsiblePanelWrapperComponent implements OnInit, OnDestroy {
   @Input({ required: true }) panelId!: string;
@@ -165,13 +233,18 @@ export class CollapsiblePanelWrapperComponent implements OnInit, OnDestroy {
   @Input() showPopOut = true;
   @Input() isPoppedOut = false;
   @Input() defaultCollapsed = false;
+  @Input() defaultHeight = 200;
+  @Input() minHeight = 50;
 
   @Output() popOutClick = new EventEmitter<string>();
   @Output() collapseChange = new EventEmitter<{ panelId: string; collapsed: boolean }>();
+  @Output() heightChange = new EventEmitter<number>();
 
   isCollapsed = false;
+  currentHeight = 200;
 
   private destroy$ = new Subject<void>();
+  private isResizing = false;
 
   constructor(
     private userPreferences: UserPreferencesService,
@@ -179,6 +252,9 @@ export class CollapsiblePanelWrapperComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    // Initialize height from default
+    this.currentHeight = this.defaultHeight;
+
     // Load saved collapsed state
     this.userPreferences.getCollapsedPanels()
       .pipe(takeUntil(this.destroy$))
@@ -187,6 +263,18 @@ export class CollapsiblePanelWrapperComponent implements OnInit, OnDestroy {
           this.isCollapsed = collapsedPanels.includes(this.panelId);
         } else {
           this.isCollapsed = this.defaultCollapsed;
+        }
+        this.cdr.markForCheck();
+      });
+
+    // Load saved panel height
+    this.userPreferences.getPanelHeights()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(heights => {
+        if (heights && heights[this.panelId]) {
+          this.currentHeight = heights[this.panelId];
+        } else {
+          this.currentHeight = this.defaultHeight;
         }
         this.cdr.markForCheck();
       });
@@ -208,18 +296,62 @@ export class CollapsiblePanelWrapperComponent implements OnInit, OnDestroy {
     this.popOutClick.emit(this.panelId);
   }
 
+  /**
+   * Start resize operation on mousedown
+   */
+  startResize(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+
+    this.isResizing = true;
+    const startY = event.clientY;
+    const startHeight = this.currentHeight;
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (!this.isResizing) return;
+
+      const deltaY = e.clientY - startY;
+      const newHeight = Math.max(this.minHeight, startHeight + deltaY);
+      this.currentHeight = newHeight;
+      this.cdr.detectChanges();
+    };
+
+    const onMouseUp = () => {
+      if (!this.isResizing) return;
+
+      this.isResizing = false;
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+
+      // Save the new height
+      this.saveHeight();
+      this.heightChange.emit(this.currentHeight);
+    };
+
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+  }
+
+  /**
+   * Save collapse state using synchronous getter to avoid infinite loop
+   */
   private saveCollapseState(): void {
-    // Get current collapsed panels once (take(1) prevents infinite loop)
-    this.userPreferences.getCollapsedPanels()
-      .pipe(take(1))
-      .subscribe(current => {
-        const collapsedSet = new Set(current || []);
-        if (this.isCollapsed) {
-          collapsedSet.add(this.panelId);
-        } else {
-          collapsedSet.delete(this.panelId);
-        }
-        this.userPreferences.saveCollapsedPanels(Array.from(collapsedSet));
-      });
+    const current = this.userPreferences.getCurrentCollapsedPanels();
+    const collapsedSet = new Set(current || []);
+
+    if (this.isCollapsed) {
+      collapsedSet.add(this.panelId);
+    } else {
+      collapsedSet.delete(this.panelId);
+    }
+
+    this.userPreferences.saveCollapsedPanels(Array.from(collapsedSet));
+  }
+
+  /**
+   * Save panel height using synchronous getter to avoid infinite loop
+   */
+  private saveHeight(): void {
+    this.userPreferences.savePanelHeight(this.panelId, this.currentHeight);
   }
 }

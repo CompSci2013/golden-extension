@@ -49,12 +49,16 @@ import { catchError, timeout } from 'rxjs/operators';
 export class UserPreferencesService {
   /**
    * Default panel order when localStorage is empty
+   * Updated to match actual panels in automobile-discover
    * @private
    */
   private readonly DEFAULT_PANEL_ORDER = [
+    'query-control',
     'manufacturer-model-picker',
-    'statistics-1',
-    'statistics-2'
+    'statistics',
+    'chart-body-class',
+    'chart-year',
+    'results-table'
   ];
 
   /**
@@ -62,6 +66,12 @@ export class UserPreferencesService {
    * @private
    */
   private readonly DEFAULT_COLLAPSED_PANELS: string[] = [];
+
+  /**
+   * Default panel heights (empty - use component defaults)
+   * @private
+   */
+  private readonly DEFAULT_PANEL_HEIGHTS: Record<string, number> = {};
 
   /**
    * Current domain for key namespacing
@@ -83,6 +93,13 @@ export class UserPreferencesService {
    * @private
    */
   private collapsedPanelsSubject = new BehaviorSubject<string[]>(this.loadCollapsedPanels());
+
+  /**
+   * BehaviorSubject for panel heights state
+   * Emits current panel heights immediately on subscription
+   * @private
+   */
+  private panelHeightsSubject = new BehaviorSubject<Record<string, number>>(this.loadPanelHeights());
 
   /**
    * Storage availability flag
@@ -146,6 +163,70 @@ export class UserPreferencesService {
   }
 
   /**
+   * Get panel heights observable
+   * Emits current panel heights immediately, then on every change
+   *
+   * @returns Observable of panel heights record
+   */
+  getPanelHeights(): Observable<Record<string, number>> {
+    return this.panelHeightsSubject.asObservable();
+  }
+
+  // ============================================================================
+  // Synchronous Getters (for write operations - prevents infinite loops)
+  // ============================================================================
+
+  /**
+   * Get current panel order synchronously
+   * Use when you need the current value without subscribing to updates
+   *
+   * @returns Current panel order array
+   */
+  getCurrentPanelOrder(): string[] {
+    return this.panelOrderSubject.getValue();
+  }
+
+  /**
+   * Get current collapsed panels synchronously
+   * Use when you need the current value without subscribing to updates
+   *
+   * @returns Current collapsed panel IDs array
+   */
+  getCurrentCollapsedPanels(): string[] {
+    return this.collapsedPanelsSubject.getValue();
+  }
+
+  /**
+   * Get current panel heights synchronously
+   * Use when you need the current value without subscribing to updates
+   *
+   * @returns Current panel heights record
+   */
+  getCurrentPanelHeights(): Record<string, number> {
+    return this.panelHeightsSubject.getValue();
+  }
+
+  /**
+   * Check if a specific panel is collapsed synchronously
+   *
+   * @param panelId - Panel ID to check
+   * @returns True if panel is collapsed
+   */
+  isCollapsed(panelId: string): boolean {
+    return this.collapsedPanelsSubject.getValue().includes(panelId);
+  }
+
+  /**
+   * Get height for a specific panel synchronously
+   *
+   * @param panelId - Panel ID to get height for
+   * @returns Panel height in pixels, or undefined if not set
+   */
+  getPanelHeight(panelId: string): number | undefined {
+    return this.panelHeightsSubject.getValue()[panelId];
+  }
+
+  /**
    * Save panel order to preferences
    * Called after user drags panels to reorder
    *
@@ -200,8 +281,48 @@ export class UserPreferencesService {
   }
 
   /**
+   * Save panel heights to preferences
+   * Called when user resizes panels
+   *
+   * @param heights - Record of panel ID to height in pixels
+   */
+  savePanelHeights(heights: Record<string, number>): void {
+    // Update subject (triggers subscribers)
+    this.panelHeightsSubject.next(heights);
+
+    // Update full preferences object
+    const domain = this.currentDomain;
+    if (!this.fullPreferences[domain]) {
+      this.fullPreferences[domain] = {};
+    }
+    this.fullPreferences[domain].panelHeights = heights;
+
+    // Try saving to backend API first
+    this.savePreferencesToBackend(this.fullPreferences).pipe(
+      catchError(() => {
+        // Fall back to localStorage
+        this.saveToLocalStorage('panelHeights', heights);
+        return of(null);
+      })
+    ).subscribe();
+  }
+
+  /**
+   * Save a single panel's height
+   * Convenience method for updating one panel's height
+   *
+   * @param panelId - Panel ID
+   * @param height - Height in pixels
+   */
+  savePanelHeight(panelId: string, height: number): void {
+    const current = this.getCurrentPanelHeights();
+    const updated = { ...current, [panelId]: height };
+    this.savePanelHeights(updated);
+  }
+
+  /**
    * Reset preferences for current domain
-   * Returns to default panel order and collapsed state
+   * Returns to default panel order, collapsed state, and heights
    *
    * @param domain - Optional domain to reset (defaults to current domain)
    */
@@ -212,9 +333,11 @@ export class UserPreferencesService {
       try {
         const orderKey = this.getPrefKey('panelOrder', targetDomain);
         const collapsedKey = this.getPrefKey('collapsedPanels', targetDomain);
+        const heightsKey = this.getPrefKey('panelHeights', targetDomain);
 
         localStorage.removeItem(orderKey);
         localStorage.removeItem(collapsedKey);
+        localStorage.removeItem(heightsKey);
       } catch (e) {
         // Ignore errors on reset
       }
@@ -223,6 +346,7 @@ export class UserPreferencesService {
     // Update subjects to defaults
     this.panelOrderSubject.next(this.DEFAULT_PANEL_ORDER);
     this.collapsedPanelsSubject.next(this.DEFAULT_COLLAPSED_PANELS);
+    this.panelHeightsSubject.next(this.DEFAULT_PANEL_HEIGHTS);
   }
 
   /**
@@ -330,6 +454,36 @@ export class UserPreferencesService {
   }
 
   /**
+   * Load panel heights from localStorage
+   * Falls back to empty object (use component defaults) if not found
+   *
+   * @private
+   * @returns Record of panel ID to height in pixels
+   */
+  private loadPanelHeights(): Record<string, number> {
+    if (!this.storageAvailable) {
+      return this.DEFAULT_PANEL_HEIGHTS;
+    }
+
+    try {
+      const key = this.getPrefKey('panelHeights');
+      const stored = localStorage.getItem(key);
+
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        // Validate it's an object
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      // JSON parse error or other issues - use default
+    }
+
+    return this.DEFAULT_PANEL_HEIGHTS;
+  }
+
+  /**
    * Load preferences from backend API
    * Attempts to fetch preferences from `/api/preferences/v1/:userId`
    *
@@ -380,20 +534,24 @@ export class UserPreferencesService {
     ['automobiles', 'agriculture'].forEach(domain => {
       const orderKey = this.getPrefKey('panelOrder', domain);
       const collapsedKey = this.getPrefKey('collapsedPanels', domain);
+      const heightsKey = this.getPrefKey('panelHeights', domain);
 
       try {
         const orderStr = localStorage.getItem(orderKey);
         const collapsedStr = localStorage.getItem(collapsedKey);
+        const heightsStr = localStorage.getItem(heightsKey);
 
         prefs[domain] = {
           panelOrder: orderStr ? JSON.parse(orderStr) : this.DEFAULT_PANEL_ORDER,
-          collapsedPanels: collapsedStr ? JSON.parse(collapsedStr) : this.DEFAULT_COLLAPSED_PANELS
+          collapsedPanels: collapsedStr ? JSON.parse(collapsedStr) : this.DEFAULT_COLLAPSED_PANELS,
+          panelHeights: heightsStr ? JSON.parse(heightsStr) : this.DEFAULT_PANEL_HEIGHTS
         };
       } catch (e) {
         // If parsing fails, use defaults for this domain
         prefs[domain] = {
           panelOrder: this.DEFAULT_PANEL_ORDER,
-          collapsedPanels: this.DEFAULT_COLLAPSED_PANELS
+          collapsedPanels: this.DEFAULT_COLLAPSED_PANELS,
+          panelHeights: this.DEFAULT_PANEL_HEIGHTS
         };
       }
     });
@@ -439,9 +597,11 @@ export class UserPreferencesService {
         : this.DEFAULT_PANEL_ORDER;
       this.panelOrderSubject.next(mergedOrder);
       this.collapsedPanelsSubject.next(domainPrefs.collapsedPanels || this.DEFAULT_COLLAPSED_PANELS);
+      this.panelHeightsSubject.next(domainPrefs.panelHeights || this.DEFAULT_PANEL_HEIGHTS);
     } else {
       this.panelOrderSubject.next(this.DEFAULT_PANEL_ORDER);
       this.collapsedPanelsSubject.next(this.DEFAULT_COLLAPSED_PANELS);
+      this.panelHeightsSubject.next(this.DEFAULT_PANEL_HEIGHTS);
     }
   }
 

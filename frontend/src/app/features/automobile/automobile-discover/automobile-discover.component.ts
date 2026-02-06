@@ -1,31 +1,19 @@
 import {
-  AfterViewInit,
-  ApplicationRef,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
-  ComponentRef,
-  createComponent,
-  ElementRef,
-  EnvironmentInjector,
   Inject,
   Injector,
   OnDestroy,
-  OnInit,
-  ViewChild
+  OnInit
 } from '@angular/core';
 import { Params } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { CdkDragDrop, CdkDropList, CdkDrag, moveItemInArray } from '@angular/cdk/drag-drop';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { MessageService } from 'primeng/api';
 import { BehaviorSubject, Subject } from 'rxjs';
-import { debounceTime, takeUntil } from 'rxjs/operators';
-import {
-  GoldenLayout,
-  LayoutConfig,
-  ResolvedComponentItemConfig,
-  ComponentContainer,
-  ItemType
-} from 'golden-layout';
+import { takeUntil } from 'rxjs/operators';
 import { createAutomobilePickerConfigs } from '../../../../domain-config/automobile/configs/automobile.picker-configs';
 import { DomainConfig } from '../../../../framework/models';
 import { PopOutMessageType } from '../../../../framework/models/popout.interface';
@@ -36,156 +24,296 @@ import { PopOutManagerService } from '../../../../framework/services/popout-mana
 import { ResourceManagementService } from '../../../../framework/services/resource-management.service';
 import { UrlStateService } from '../../../../framework/services/url-state.service';
 import { UserPreferencesService } from '../../../../framework/services/user-preferences.service';
-import { StatisticsPanel2Component } from '../../../../framework/components/statistics-panel-2/statistics-panel-2.component';
-import { DockviewStatisticsPanelComponent } from '../../../../framework/components/dockview-statistics-panel/dockview-statistics-panel.component';
-import { BasePickerComponent } from '../../../../framework/components/base-picker/base-picker.component';
-import { BaseChartComponent, ChartDataSource } from '../../../../framework/components/base-chart/base-chart.component';
-import { DynamicResultsTableComponent } from '../../../../framework/components/dynamic-results-table/dynamic-results-table.component';
-import { QueryControlComponent } from '../../../../framework/components/query-control/query-control.component';
+import { ChartDataSource } from '../../../../framework/components/base-chart/base-chart.component';
+import { CollapsiblePanelWrapperComponent } from '../../../../framework/components/collapsible-panel-wrapper/collapsible-panel-wrapper.component';
 import { TooltipModule } from 'primeng/tooltip';
 import { ButtonModule } from 'primeng/button';
-import { CollapsiblePanelWrapperComponent } from '../../../../framework/components/collapsible-panel-wrapper/collapsible-panel-wrapper.component';
+import {
+  AUTOMOBILE_DEFAULT_PANEL_ORDER,
+  getPanelMetadata
+} from './automobile-panel-definitions';
+
+// Import all panel components
+import { QueryControlComponent } from '../../../../framework/components/query-control/query-control.component';
+import { StatisticsPanel2Component } from '../../../../framework/components/statistics-panel-2/statistics-panel-2.component';
+import { BaseChartComponent } from '../../../../framework/components/base-chart/base-chart.component';
+import { DynamicResultsTableComponent } from '../../../../framework/components/dynamic-results-table/dynamic-results-table.component';
+import { BasePickerComponent } from '../../../../framework/components/base-picker/base-picker.component';
 
 /**
- * Panel configuration for the collapsible wrapper
- */
-interface PanelConfig {
-  panelId: string;
-  title: string;
-  panelType: string;
-  showPopOut: boolean;
-  defaultCollapsed: boolean;
-}
-
-/**
- * GoldenLayout panel component type names
- */
-const GL_COMPONENT_TYPES = {
-  QUERY_CONTROL: 'gl-query-control',
-  PICKER: 'gl-picker',
-  STATISTICS: 'gl-statistics',
-  DOCKVIEW_STATISTICS: 'gl-dockview-statistics',
-  CHART: 'gl-chart',
-  RESULTS_TABLE: 'gl-results-table'
-} as const;
-
-/**
- * Stored reference for a GoldenLayout panel
- */
-interface PanelRef {
-  element: HTMLElement;
-  wrapperRef?: ComponentRef<CollapsiblePanelWrapperComponent>;
-  contentRef?: ComponentRef<any>;
-  destroy: () => void;
-}
-
-/**
- * Automobile Discover Component
+ * Automobile Discover Component (Trial 004 v2.0)
  *
- * Main discovery page for the Automobile domain using GoldenLayout for
- * flexible panel arrangement. Provides:
- * - Manufacturer-Model picker for hierarchical filtering
- * - Statistics panels with charts
- * - Drag-and-drop panel layout via GoldenLayout
+ * Main discovery page using CDK drag-drop for panel reordering with resize support.
+ *
+ * Features:
+ * - Vertical stack of collapsible panels with flexbox layout
+ * - Drag-drop reordering via handle with persistence
+ * - Drag-to-resize panel heights with persistence
+ * - Template-driven rendering with @switch (appropriate for 6 panels)
  * - Pop-out support for multi-monitor workflows
  *
- * Uses standalone component pattern (Angular 14+).
+ * Architecture (per Trial 004 design):
+ * - No GoldenLayout in outer container (replaced with flexbox)
+ * - No PanelRegistryService (simple metadata constant instead)
+ * - CDK drag-drop for reordering
+ * - Custom resize handles on CollapsiblePanelWrapper
+ * - UserPreferencesService for persistence (order, collapsed, heights)
  */
 @Component({
   selector: 'app-automobile-discover',
   standalone: true,
-  templateUrl: './automobile-discover.component.html',
-  styleUrls: ['./automobile-discover.component.scss'],
+  template: `
+    <div class="discover-container">
+      <!-- Header -->
+      <div class="discover-header">
+        <h1>Automobile Discovery</h1>
+        <div class="header-actions">
+          <span class="results-count">{{ resourceService.totalResults$ | async }} results</span>
+          <button
+            pButton
+            type="button"
+            icon="pi pi-refresh"
+            class="p-button-sm p-button-text"
+            (click)="resetLayout()"
+            pTooltip="Reset panel layout"
+            tooltipPosition="left">
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel Stack with CDK Drag-Drop -->
+      <div
+        class="panel-stack"
+        cdkDropList
+        cdkScrollable
+        [cdkDropListData]="panelOrder"
+        (cdkDropListDropped)="onPanelDrop($event)">
+
+        @for (panelId of panelOrder; track panelId) {
+          <div class="panel-container" cdkDrag [cdkDragData]="panelId">
+            @switch (panelId) {
+              @case ('query-control') {
+                <app-collapsible-panel-wrapper
+                  panelId="query-control"
+                  [title]="getTitle('query-control')"
+                  [showPopOut]="true"
+                  [defaultCollapsed]="getDefaultCollapsed('query-control')"
+                  [defaultHeight]="getDefaultHeight('query-control')"
+                  [minHeight]="getMinHeight('query-control')"
+                  [isPoppedOut]="isPanelPoppedOut('query-control')"
+                  (popOutClick)="popOutPanel($event, 'query-control')">
+                  <app-query-control
+                    [domainConfig]="domainConfig"
+                    (urlParamsChange)="onUrlParamsChange($event)"
+                    (clearAllFilters)="onClearAllFilters()">
+                  </app-query-control>
+                </app-collapsible-panel-wrapper>
+              }
+              @case ('manufacturer-model-picker') {
+                <app-collapsible-panel-wrapper
+                  panelId="manufacturer-model-picker"
+                  [title]="getTitle('manufacturer-model-picker')"
+                  [showPopOut]="true"
+                  [defaultCollapsed]="getDefaultCollapsed('manufacturer-model-picker')"
+                  [defaultHeight]="getDefaultHeight('manufacturer-model-picker')"
+                  [minHeight]="getMinHeight('manufacturer-model-picker')"
+                  [isPoppedOut]="isPanelPoppedOut('manufacturer-model-picker')"
+                  (popOutClick)="popOutPanel($event, 'picker')">
+                  <app-base-picker
+                    [configId]="pickerConfigId"
+                    (selectionChange)="onPickerSelectionChangeAndUpdateUrl($event)">
+                  </app-base-picker>
+                </app-collapsible-panel-wrapper>
+              }
+              @case ('statistics') {
+                <app-collapsible-panel-wrapper
+                  panelId="statistics"
+                  [title]="getTitle('statistics')"
+                  [showPopOut]="true"
+                  [defaultCollapsed]="getDefaultCollapsed('statistics')"
+                  [defaultHeight]="getDefaultHeight('statistics')"
+                  [minHeight]="getMinHeight('statistics')"
+                  [isPoppedOut]="isPanelPoppedOut('statistics')"
+                  (popOutClick)="popOutPanel($event, 'statistics-2')">
+                  <app-statistics-panel-2
+                    [domainConfig]="domainConfig"
+                    [chartIds]="['manufacturer', 'top-models']"
+                    [isPanelPoppedOut]="isPanelPoppedOut"
+                    [poppedOutPanels$]="poppedOutPanels$"
+                    (chartPopOut)="onChartPopOut($event)">
+                  </app-statistics-panel-2>
+                </app-collapsible-panel-wrapper>
+              }
+              @case ('chart-body-class') {
+                <app-collapsible-panel-wrapper
+                  panelId="chart-body-class"
+                  [title]="getTitle('chart-body-class')"
+                  [showPopOut]="true"
+                  [defaultCollapsed]="getDefaultCollapsed('chart-body-class')"
+                  [defaultHeight]="getDefaultHeight('chart-body-class')"
+                  [minHeight]="getMinHeight('chart-body-class')"
+                  [isPoppedOut]="isPanelPoppedOut('chart-body-class')"
+                  (popOutClick)="popOutPanel($event, 'chart')">
+                  <app-base-chart
+                    [dataSource]="getChartDataSource('body-class')!"
+                    [statistics]="resourceService.statistics$ | async"
+                    [highlights]="resourceService.highlights$ | async"
+                    (chartClick)="onStandaloneChartClick($event, getChartDataSource('body-class'))">
+                  </app-base-chart>
+                </app-collapsible-panel-wrapper>
+              }
+              @case ('chart-year') {
+                <app-collapsible-panel-wrapper
+                  panelId="chart-year"
+                  [title]="getTitle('chart-year')"
+                  [showPopOut]="true"
+                  [defaultCollapsed]="getDefaultCollapsed('chart-year')"
+                  [defaultHeight]="getDefaultHeight('chart-year')"
+                  [minHeight]="getMinHeight('chart-year')"
+                  [isPoppedOut]="isPanelPoppedOut('chart-year')"
+                  (popOutClick)="popOutPanel($event, 'chart')">
+                  <app-base-chart
+                    [dataSource]="getChartDataSource('year')!"
+                    [statistics]="resourceService.statistics$ | async"
+                    [highlights]="resourceService.highlights$ | async"
+                    (chartClick)="onStandaloneChartClick($event, getChartDataSource('year'))">
+                  </app-base-chart>
+                </app-collapsible-panel-wrapper>
+              }
+              @case ('results-table') {
+                <app-collapsible-panel-wrapper
+                  panelId="results-table"
+                  [title]="getTitle('results-table')"
+                  [showPopOut]="true"
+                  [defaultCollapsed]="getDefaultCollapsed('results-table')"
+                  [defaultHeight]="getDefaultHeight('results-table')"
+                  [minHeight]="getMinHeight('results-table')"
+                  [isPoppedOut]="isPanelPoppedOut('results-table')"
+                  (popOutClick)="popOutPanel($event, 'basic-results')">
+                  <app-dynamic-results-table
+                    [domainConfig]="domainConfig">
+                  </app-dynamic-results-table>
+                </app-collapsible-panel-wrapper>
+              }
+            }
+          </div>
+        }
+      </div>
+    </div>
+  `,
+  styles: [`
+    .discover-container {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 1rem;
+      gap: 1rem;
+      background: #1e1e1e;
+    }
+
+    .discover-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .results-count {
+        font-size: 0.875rem;
+        color: #888;
+      }
+    }
+
+    .panel-stack {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .panel-container {
+      /* Panel wrapper styles handled by CollapsiblePanelWrapperComponent */
+    }
+
+    /* CDK Drag-Drop Styles */
+    .cdk-drag-preview {
+      box-sizing: border-box;
+      border-radius: 4px;
+      box-shadow: 0 5px 5px -3px rgba(0, 0, 0, 0.2),
+                  0 8px 10px 1px rgba(0, 0, 0, 0.14),
+                  0 3px 14px 2px rgba(0, 0, 0, 0.12);
+      background: #252526;
+      opacity: 0.9;
+    }
+
+    .cdk-drag-placeholder {
+      opacity: 0.3;
+      background: #3c3c3c;
+      border: 2px dashed #666;
+      border-radius: 4px;
+      min-height: 50px;
+    }
+
+    .cdk-drag-animating {
+      transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+    }
+
+    .panel-stack.cdk-drop-list-dragging .panel-container:not(.cdk-drag-placeholder) {
+      transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+    }
+  `],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [ResourceManagementService, PopOutManagerService],
   imports: [
     CommonModule,
+    CdkDropList,
+    CdkDrag,
+    CdkScrollable,
     ButtonModule,
     TooltipModule,
-    BasePickerComponent,
+    CollapsiblePanelWrapperComponent,
+    QueryControlComponent,
     StatisticsPanel2Component,
-    DockviewStatisticsPanelComponent,
     BaseChartComponent,
     DynamicResultsTableComponent,
-    QueryControlComponent,
-    CollapsiblePanelWrapperComponent
+    BasePickerComponent
   ]
 })
 export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistics = any>
-  implements OnInit, AfterViewInit, OnDestroy {
-
-  @ViewChild('goldenLayoutContainer', { static: true }) goldenLayoutContainer!: ElementRef<HTMLElement>;
+  implements OnInit, OnDestroy {
 
   domainConfig: DomainConfig<TFilters, TData, TStatistics>;
 
   // Unique picker config ID for this page instance
   readonly pickerConfigId = 'automobile-discover-manufacturer-model-picker';
 
+  // Panel order (array of panel IDs)
+  panelOrder: string[] = [];
+
   private destroy$ = new Subject<void>();
   private readonly gridId = 'automobile-discover';
 
-  // GoldenLayout instance
-  private goldenLayout!: GoldenLayout;
-  private panelRefMap = new Map<ComponentContainer, PanelRef>();
-  private hostBoundingClientRect!: DOMRect;
-  private layoutSave$ = new Subject<void>();
-
   // Track popped out panels with observable for child component reactivity
-  private poppedOutPanels$ = new BehaviorSubject<Set<string>>(new Set());
-
-  // Panel configurations for collapsible wrappers
-  private readonly panelConfigs: { [key: string]: PanelConfig } = {
-    [GL_COMPONENT_TYPES.QUERY_CONTROL]: {
-      panelId: 'query-control',
-      title: 'Query Control',
-      panelType: 'query-control',
-      showPopOut: true,
-      defaultCollapsed: false
-    },
-    [GL_COMPONENT_TYPES.PICKER]: {
-      panelId: 'manufacturer-model-picker',
-      title: 'Manufacturer-Model Picker',
-      panelType: 'picker',
-      showPopOut: true,
-      defaultCollapsed: true
-    },
-    [GL_COMPONENT_TYPES.STATISTICS]: {
-      panelId: 'statistics-1',
-      title: 'Statistics',
-      panelType: 'statistics-2',
-      showPopOut: true,
-      defaultCollapsed: false
-    },
-    [GL_COMPONENT_TYPES.DOCKVIEW_STATISTICS]: {
-      panelId: 'dockview-statistics',
-      title: 'Dockview Statistics',
-      panelType: 'dockview-statistics',
-      showPopOut: true,
-      defaultCollapsed: false
-    },
-    [GL_COMPONENT_TYPES.CHART]: {
-      panelId: 'chart',
-      title: 'Chart',
-      panelType: 'chart',
-      showPopOut: true,
-      defaultCollapsed: false
-    },
-    [GL_COMPONENT_TYPES.RESULTS_TABLE]: {
-      panelId: 'results-table',
-      title: 'Results Table',
-      panelType: 'basic-results',
-      showPopOut: true,
-      defaultCollapsed: false
-    }
-  };
+  poppedOutPanels$ = new BehaviorSubject<Set<string>>(new Set());
 
   constructor(
     @Inject(DOMAIN_CONFIG) domainConfig: DomainConfig<any, any, any>,
     public resourceService: ResourceManagementService<TFilters, TData, TStatistics>,
     private pickerRegistry: PickerConfigRegistry,
     private injector: Injector,
-    private environmentInjector: EnvironmentInjector,
-    private appRef: ApplicationRef,
     private popOutManager: PopOutManagerService,
     private cdr: ChangeDetectorRef,
     private messageService: MessageService,
@@ -197,10 +325,24 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
   }
 
   ngOnInit(): void {
-    // Register picker configs with unique ID for this page
+    // Register picker configs
     const pickerConfigs = createAutomobilePickerConfigs(this.injector, 'automobile-discover');
     this.pickerRegistry.registerMultiple(pickerConfigs);
 
+    // Load saved panel order or use defaults
+    this.userPreferences.getPanelOrder()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(savedOrder => {
+        if (savedOrder && savedOrder.length > 0) {
+          // Merge saved order with defaults (handle new/removed panels)
+          this.panelOrder = this.mergePanelOrder(savedOrder, [...AUTOMOBILE_DEFAULT_PANEL_ORDER]);
+        } else {
+          this.panelOrder = [...AUTOMOBILE_DEFAULT_PANEL_ORDER];
+        }
+        this.cdr.markForCheck();
+      });
+
+    // Initialize pop-out manager
     this.popOutManager.initialize(this.gridId);
 
     this.popOutManager.messages$
@@ -212,7 +354,6 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
     this.popOutManager.closed$
       .pipe(takeUntil(this.destroy$))
       .subscribe((panelId) => {
-        // Update the observable to notify child components
         const currentPanels = new Set(this.poppedOutPanels$.value);
         currentPanels.delete(panelId);
         this.poppedOutPanels$.next(currentPanels);
@@ -230,15 +371,14 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
         });
       });
 
+    // Broadcast state to popouts
     this.resourceService.state$
       .pipe(takeUntil(this.destroy$))
       .subscribe(state => {
-        // Include filter options cache for URL-First compliance in popouts
         const filterOptionsCache = this.filterOptionsService.getCache();
         this.popOutManager.broadcastState(state, filterOptionsCache);
       });
 
-    // Subscribe to filter options cache changes to sync new cache entries to popouts
     this.filterOptionsService.getCache$()
       .pipe(takeUntil(this.destroy$))
       .subscribe(cache => {
@@ -249,537 +389,97 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
       });
   }
 
-  ngAfterViewInit(): void {
-    this.initializeGoldenLayout();
-  }
-
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
-
-    // Destroy all panel refs
-    this.panelRefMap.forEach((panelRef) => {
-      panelRef.destroy();
-    });
-    this.panelRefMap.clear();
-
-    if (this.goldenLayout) {
-      this.goldenLayout.destroy();
-    }
-  }
-
-  /**
-   * Initialize GoldenLayout with the default layout configuration
-   */
-  private initializeGoldenLayout(): void {
-    const hostElement = this.goldenLayoutContainer.nativeElement;
-
-    // Create GoldenLayout instance
-    this.goldenLayout = new GoldenLayout(
-      hostElement,
-      this.handleBindComponent.bind(this),
-      this.handleUnbindComponent.bind(this)
-    );
-
-    // Configure GoldenLayout
-    this.goldenLayout.resizeWithContainerAutomatically = true;
-
-    // Debounce layout saves to prevent saving during rapid changes (like dragging)
-    this.layoutSave$
-      .pipe(
-        debounceTime(500), // Wait 500ms after last change before saving
-        takeUntil(this.destroy$)
-      )
-      .subscribe(() => {
-        try {
-          // Don't save while a panel is maximized - the layout structure is temporary
-          if (this.goldenLayout.maximisedStack) {
-            return;
-          }
-
-          const config = this.goldenLayout.saveLayout();
-          // Only save if we have a valid root with content
-          if (config && config.root && config.root.content && config.root.content.length > 0) {
-            this.userPreferences.saveGoldenLayoutConfig(config);
-          }
-        } catch (e) {
-          console.warn('Failed to save GoldenLayout config:', e);
-        }
-      });
-
-    // Listen for state changes to persist layout (debounced)
-    this.goldenLayout.on('stateChanged', () => {
-      this.layoutSave$.next();
-    });
-
-    // Load saved layout or use default
-    // Wrap in try-catch to handle corrupted saved layouts
-    let layoutConfig = this.getDefaultLayoutConfig();
-    try {
-      const savedLayout = this.userPreferences.loadGoldenLayoutConfig();
-      if (savedLayout && savedLayout.root) {
-        layoutConfig = savedLayout;
-      }
-    } catch (e) {
-      console.warn('Failed to load saved GoldenLayout config, using default:', e);
-      this.userPreferences.clearGoldenLayoutConfig();
-    }
-
-    try {
-      this.goldenLayout.loadLayout(layoutConfig);
-    } catch (e) {
-      console.error('Failed to load GoldenLayout config, clearing and retrying with default:', e);
-      this.userPreferences.clearGoldenLayoutConfig();
-      this.goldenLayout.loadLayout(this.getDefaultLayoutConfig());
-    }
-
-    // Update host bounding rect for virtual positioning
-    this.updateHostBoundingRect();
-  }
-
-  /**
-   * Handle GoldenLayout bind component event
-   */
-  private handleBindComponent(
-    container: ComponentContainer,
-    itemConfig: ResolvedComponentItemConfig
-  ): ComponentContainer.BindableComponent {
-    const componentTypeName = itemConfig.componentType as string;
-    const componentState = itemConfig.componentState as any;
-
-    // Create the panel with Angular component
-    const panelRef = this.createPanel(componentTypeName, componentState);
-
-    // Store reference for cleanup
-    this.panelRefMap.set(container, panelRef);
-
-    // Set up virtual component positioning
-    container.virtualRectingRequiredEvent = () => {
-      this.updateHostBoundingRect();
-      this.positionElement(container, panelRef.element);
-    };
-
-    container.virtualVisibilityChangeRequiredEvent = (_, visible) => {
-      panelRef.element.style.display = visible ? '' : 'none';
-    };
-
-    container.virtualZIndexChangeRequiredEvent = (_, _logicalZIndex, defaultZIndex) => {
-      panelRef.element.style.zIndex = defaultZIndex;
-    };
-
-    // Append element to the host
-    this.goldenLayoutContainer.nativeElement.appendChild(panelRef.element);
-
-    // Apply initial positioning
-    this.updateHostBoundingRect();
-    this.positionElement(container, panelRef.element);
-
-    return {
-      component: panelRef.contentRef?.instance,
-      virtual: true
-    };
-  }
-
-  /**
-   * Handle GoldenLayout unbind component event
-   */
-  private handleUnbindComponent(container: ComponentContainer): void {
-    const panelRef = this.panelRefMap.get(container);
-    if (panelRef) {
-      panelRef.destroy();
-      this.panelRefMap.delete(container);
-    }
-  }
-
-  /**
-   * Create a panel with Angular component wrapped in CollapsiblePanelWrapper
-   */
-  private createPanel(componentType: string, componentState: any): PanelRef {
-    const container = document.createElement('div');
-    container.className = 'gl-panel-wrapper';
-    container.style.cssText = 'position: absolute; overflow: hidden; background: #252526;';
-
-    // Get panel configuration
-    const config = this.panelConfigs[componentType];
-    if (!config) {
-      console.warn(`Unknown component type: ${componentType}`);
-      const placeholder = document.createElement('div');
-      placeholder.textContent = `Unknown component: ${componentType}`;
-      container.appendChild(placeholder);
-      return {
-        element: container,
-        destroy: () => container.remove()
-      };
-    }
-
-    // For chart panels, use the chartId from state to create unique panel IDs
-    let panelId = config.panelId;
-    let title = config.title;
-    if (componentType === GL_COMPONENT_TYPES.CHART && componentState?.chartId) {
-      panelId = `chart-${componentState.chartId}`;
-      title = componentState.chartId === 'body-class' ? 'Vehicles by Body Class' : 'Vehicles by Year';
-    }
-
-    // Create the collapsible wrapper component
-    const wrapperRef = createComponent(CollapsiblePanelWrapperComponent, {
-      environmentInjector: this.environmentInjector,
-      elementInjector: this.injector
-    });
-
-    // Set wrapper inputs
-    wrapperRef.setInput('panelId', panelId);
-    wrapperRef.setInput('title', title);
-    wrapperRef.setInput('showPopOut', config.showPopOut);
-    wrapperRef.setInput('defaultCollapsed', config.defaultCollapsed);
-    wrapperRef.setInput('isPoppedOut', this.isPanelPoppedOut(panelId));
-
-    // Subscribe to wrapper outputs
-    wrapperRef.instance.popOutClick
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((id: string) => this.popOutPanel(id, config.panelType));
-
-    // Create the content component
-    let contentRef: ComponentRef<any> | undefined;
-
-    switch (componentType) {
-      case GL_COMPONENT_TYPES.QUERY_CONTROL:
-        contentRef = this.createQueryControlComponent();
-        break;
-
-      case GL_COMPONENT_TYPES.PICKER:
-        contentRef = this.createPickerComponent();
-        break;
-
-      case GL_COMPONENT_TYPES.STATISTICS:
-        contentRef = this.createStatisticsComponent(componentState);
-        break;
-
-      case GL_COMPONENT_TYPES.DOCKVIEW_STATISTICS:
-        contentRef = this.createDockviewStatisticsComponent(componentState);
-        break;
-
-      case GL_COMPONENT_TYPES.CHART:
-        contentRef = this.createChartComponent(componentState);
-        break;
-
-      case GL_COMPONENT_TYPES.RESULTS_TABLE:
-        contentRef = this.createResultsTableComponent();
-        break;
-    }
-
-    // Attach wrapper to Angular's application ref
-    this.appRef.attachView(wrapperRef.hostView);
-
-    // Get the wrapper element
-    const wrapperElement = wrapperRef.location.nativeElement as HTMLElement;
-    wrapperElement.style.cssText = 'height: 100%; width: 100%; display: flex; flex-direction: column;';
-
-    // If we have content, project it into the wrapper's ng-content
-    if (contentRef) {
-      this.appRef.attachView(contentRef.hostView);
-      const contentElement = contentRef.location.nativeElement as HTMLElement;
-
-      // Find the panel-content div inside the wrapper and append content to it
-      // We need to wait for the wrapper to be rendered, so we use a small timeout
-      setTimeout(() => {
-        const panelContent = wrapperElement.querySelector('.panel-content');
-        if (panelContent) {
-          panelContent.appendChild(contentElement);
-        } else {
-          // Fallback: append directly to wrapper
-          wrapperElement.appendChild(contentElement);
-        }
-      }, 0);
-    }
-
-    container.appendChild(wrapperElement);
-
-    return {
-      element: container,
-      wrapperRef,
-      contentRef,
-      destroy: () => {
-        container.remove();
-        if (contentRef) {
-          this.appRef.detachView(contentRef.hostView);
-          contentRef.destroy();
-        }
-        this.appRef.detachView(wrapperRef.hostView);
-        wrapperRef.destroy();
-      }
-    };
-  }
-
-  /**
-   * Create Query Control component
-   */
-  private createQueryControlComponent(): ComponentRef<QueryControlComponent> {
-    const componentRef = createComponent(QueryControlComponent, {
-      environmentInjector: this.environmentInjector,
-      elementInjector: this.injector
-    });
-
-    // Set inputs
-    componentRef.setInput('domainConfig', this.domainConfig);
-
-    // Subscribe to outputs
-    componentRef.instance.urlParamsChange
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((params: Params) => this.onUrlParamsChange(params));
-
-    componentRef.instance.clearAllFilters
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(() => this.onClearAllFilters());
-
-    return componentRef;
-  }
-
-  /**
-   * Create Picker component
-   */
-  private createPickerComponent(): ComponentRef<BasePickerComponent<any>> {
-    const componentRef = createComponent(BasePickerComponent, {
-      environmentInjector: this.environmentInjector,
-      elementInjector: this.injector
-    });
-
-    // Set inputs
-    componentRef.setInput('configId', this.pickerConfigId);
-
-    // Subscribe to outputs
-    componentRef.instance.selectionChange
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((event: any) => this.onPickerSelectionChangeAndUpdateUrl(event));
-
-    return componentRef;
-  }
-
-  /**
-   * Create Statistics component
-   */
-  private createStatisticsComponent(state: any): ComponentRef<StatisticsPanel2Component> {
-    const componentRef = createComponent(StatisticsPanel2Component, {
-      environmentInjector: this.environmentInjector,
-      elementInjector: this.injector
-    });
-
-    const chartIds = state?.chartIds || ['manufacturer', 'top-models'];
-
-    // Set inputs
-    componentRef.setInput('domainConfig', this.domainConfig);
-    componentRef.setInput('chartIds', chartIds);
-    componentRef.setInput('isPanelPoppedOut', this.isPanelPoppedOut.bind(this));
-    componentRef.setInput('poppedOutPanels$', this.poppedOutPanels$.asObservable());
-
-    // Subscribe to outputs
-    componentRef.instance.chartPopOut
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((chartId: string) => this.onChartPopOut(chartId));
-
-    return componentRef;
-  }
-
-  /**
-   * Create Dockview Statistics component
-   */
-  private createDockviewStatisticsComponent(state: any): ComponentRef<DockviewStatisticsPanelComponent> {
-    const componentRef = createComponent(DockviewStatisticsPanelComponent, {
-      environmentInjector: this.environmentInjector,
-      elementInjector: this.injector
-    });
-
-    const chartIds = state?.chartIds || ['manufacturer', 'top-models'];
-
-    // Set inputs
-    componentRef.setInput('domainConfig', this.domainConfig);
-    componentRef.setInput('chartIds', chartIds);
-    componentRef.setInput('isPanelPoppedOut', this.isPanelPoppedOut.bind(this));
-    componentRef.setInput('poppedOutPanels$', this.poppedOutPanels$.asObservable());
-
-    // Subscribe to outputs
-    componentRef.instance.chartPopOut
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((chartId: string) => this.onDockviewChartPopOut(chartId));
-
-    return componentRef;
-  }
-
-  /**
-   * Create Chart component
-   */
-  private createChartComponent(state: any): ComponentRef<BaseChartComponent> | undefined {
-    const chartId = state?.chartId || 'body-class';
-    const dataSource = this.getChartDataSource(chartId);
-
-    if (!dataSource) {
-      console.warn(`Chart data source not found: ${chartId}`);
-      return undefined;
-    }
-
-    const componentRef = createComponent(BaseChartComponent, {
-      environmentInjector: this.environmentInjector,
-      elementInjector: this.injector
-    });
-
-    // Set inputs
-    componentRef.setInput('dataSource', dataSource);
-
-    // Subscribe to statistics and highlights observables
-    this.resourceService.statistics$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(stats => {
-        componentRef.setInput('statistics', stats);
-      });
-
-    this.resourceService.highlights$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(highlights => {
-        componentRef.setInput('highlights', highlights);
-      });
-
-    // Subscribe to outputs
-    componentRef.instance.chartClick
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((event: any) => this.onStandaloneChartClick(event, dataSource));
-
-    return componentRef;
-  }
-
-  /**
-   * Create Results Table component
-   */
-  private createResultsTableComponent(): ComponentRef<DynamicResultsTableComponent> {
-    const componentRef = createComponent(DynamicResultsTableComponent, {
-      environmentInjector: this.environmentInjector,
-      elementInjector: this.injector
-    });
-
-    // Set inputs
-    componentRef.setInput('domainConfig', this.domainConfig);
-
-    return componentRef;
-  }
-
-  /**
-   * Position an element within its GoldenLayout container
-   */
-  private positionElement(container: ComponentContainer, element: HTMLElement): void {
-    const containerBounds = container.element.getBoundingClientRect();
-
-    // Calculate position relative to host, accounting for scroll
-    const hostElement = this.goldenLayoutContainer.nativeElement;
-    const left = containerBounds.left - this.hostBoundingClientRect.left + hostElement.scrollLeft;
-    const top = containerBounds.top - this.hostBoundingClientRect.top + hostElement.scrollTop;
-
-    element.style.left = `${left}px`;
-    element.style.top = `${top}px`;
-    element.style.width = `${containerBounds.width}px`;
-    element.style.height = `${containerBounds.height}px`;
-  }
-
-  /**
-   * Update the host bounding rect for positioning calculations
-   */
-  private updateHostBoundingRect(): void {
-    this.hostBoundingClientRect = this.goldenLayoutContainer.nativeElement.getBoundingClientRect();
-  }
-
-  /**
-   * Get the default layout configuration for GoldenLayout
-   */
-  private getDefaultLayoutConfig(): LayoutConfig {
-    return {
-      root: {
-        type: ItemType.column,
-        content: [
-          {
-            type: ItemType.row,
-            content: [
-              {
-                type: 'component',
-                componentType: GL_COMPONENT_TYPES.QUERY_CONTROL,
-                title: 'Query Control',
-                isClosable: false
-              }
-            ],
-            height: 15
-          },
-          {
-            type: ItemType.row,
-            content: [
-              {
-                type: ItemType.stack,
-                content: [
-                  {
-                    type: 'component',
-                    componentType: GL_COMPONENT_TYPES.STATISTICS,
-                    title: 'Statistics',
-                    componentState: { chartIds: ['manufacturer', 'top-models'] }
-                  },
-                  {
-                    type: 'component',
-                    componentType: GL_COMPONENT_TYPES.DOCKVIEW_STATISTICS,
-                    title: 'Dockview Statistics',
-                    componentState: { chartIds: ['manufacturer', 'top-models'] }
-                  }
-                ],
-                width: 50
-              },
-              {
-                type: ItemType.column,
-                content: [
-                  {
-                    type: 'component',
-                    componentType: GL_COMPONENT_TYPES.CHART,
-                    title: 'Vehicles by Body Class',
-                    componentState: { chartId: 'body-class' }
-                  },
-                  {
-                    type: 'component',
-                    componentType: GL_COMPONENT_TYPES.CHART,
-                    title: 'Vehicles by Year',
-                    componentState: { chartId: 'year' }
-                  }
-                ],
-                width: 50
-              }
-            ],
-            height: 45
-          },
-          {
-            type: ItemType.row,
-            content: [
-              {
-                type: 'component',
-                componentType: GL_COMPONENT_TYPES.PICKER,
-                title: 'Manufacturer-Model Picker',
-                width: 30
-              },
-              {
-                type: 'component',
-                componentType: GL_COMPONENT_TYPES.RESULTS_TABLE,
-                title: 'Results Table',
-                width: 70
-              }
-            ],
-            height: 40
-          }
-        ]
-      },
-      header: {
-        popout: false, // Disable built-in popout, we use our own PopOutManagerService
-        maximise: false // Disable maximize - has issues with virtual component positioning
-      }
-    };
   }
 
   // ============================================================================
-  // Panel Management (kept for popout compatibility)
+  // Panel Metadata Helpers
   // ============================================================================
 
-  isPanelPoppedOut(panelId: string): boolean {
+  getTitle(panelId: string): string {
+    return getPanelMetadata(panelId)?.title ?? panelId;
+  }
+
+  getDefaultCollapsed(panelId: string): boolean {
+    return getPanelMetadata(panelId)?.defaultCollapsed ?? false;
+  }
+
+  getDefaultHeight(panelId: string): number {
+    return getPanelMetadata(panelId)?.defaultHeight ?? 200;
+  }
+
+  getMinHeight(panelId: string): number {
+    return getPanelMetadata(panelId)?.minHeight ?? 50;
+  }
+
+  // ============================================================================
+  // Panel Drag-Drop
+  // ============================================================================
+
+  /**
+   * Handle panel drag-drop reorder
+   */
+  onPanelDrop(event: CdkDragDrop<string[]>): void {
+    if (event.previousIndex !== event.currentIndex) {
+      // Update panel order array
+      moveItemInArray(this.panelOrder, event.previousIndex, event.currentIndex);
+
+      // Save to preferences
+      this.userPreferences.savePanelOrder(this.panelOrder);
+      this.cdr.markForCheck();
+    }
+  }
+
+  /**
+   * Merge saved panel order with defaults
+   * Handles new panels being added and old panels being removed
+   */
+  private mergePanelOrder(saved: string[], defaults: string[]): string[] {
+    const defaultSet = new Set(defaults);
+
+    // Filter out panels that no longer exist
+    const result = saved.filter(id => defaultSet.has(id));
+    const resultSet = new Set(result);
+
+    // Add new panels at their default position
+    for (let i = 0; i < defaults.length; i++) {
+      const id = defaults[i];
+      if (!resultSet.has(id)) {
+        // Find insertion point based on previous panel in defaults
+        let insertIndex = result.length;
+        for (let j = i - 1; j >= 0; j--) {
+          const prevIndex = result.indexOf(defaults[j]);
+          if (prevIndex !== -1) {
+            insertIndex = prevIndex + 1;
+            break;
+          }
+        }
+        result.splice(insertIndex, 0, id);
+        resultSet.add(id);
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Reset panel order, collapsed states, and heights to defaults
+   */
+  resetLayout(): void {
+    this.panelOrder = [...AUTOMOBILE_DEFAULT_PANEL_ORDER];
+    this.userPreferences.reset();
+    this.cdr.markForCheck();
+  }
+
+  // ============================================================================
+  // Panel Management
+  // ============================================================================
+
+  isPanelPoppedOut = (panelId: string): boolean => {
     return this.popOutManager.isPoppedOut(panelId);
-  }
+  };
 
   getChartDataSource(chartId: string): ChartDataSource | undefined {
     return this.domainConfig.chartDataSources?.[chartId];
@@ -793,7 +493,6 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
   onChartPopOut(chartId: string): void {
     const panelId = `chart-${chartId}`;
     if (this.popOutManager.openPopOut(panelId, 'chart')) {
-      // Update the observable to notify child components
       const currentPanels = new Set(this.poppedOutPanels$.value);
       currentPanels.add(panelId);
       this.poppedOutPanels$.next(currentPanels);
@@ -801,16 +500,9 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
     this.cdr.markForCheck();
   }
 
-  onDockviewChartPopOut(chartId: string): void {
-    const panelId = `dockview-chart-${chartId}`;
-    if (this.popOutManager.openPopOut(panelId, 'chart')) {
-      // Update the observable to notify child components
-      const currentPanels = new Set(this.poppedOutPanels$.value);
-      currentPanels.add(panelId);
-      this.poppedOutPanels$.next(currentPanels);
-    }
-    this.cdr.markForCheck();
-  }
+  // ============================================================================
+  // Pop-Out Message Handling
+  // ============================================================================
 
   private async handlePopOutMessage(_panelId: string, message: any): Promise<void> {
     switch (message.type) {
@@ -882,6 +574,10 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
     }
   }
 
+  // ============================================================================
+  // Event Handlers
+  // ============================================================================
+
   async onUrlParamsChange(params: Params): Promise<void> {
     await this.urlStateService.setParams(params);
   }
@@ -907,18 +603,11 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
   }
 
   async onPickerSelectionChangeAndUpdateUrl(event: any): Promise<void> {
-    const paramName = 'modelCombos';
+    // Use urlParam from event if available (from popout), else default to 'modelCombos'
+    const paramName = event.urlParam || 'modelCombos';
     await this.urlStateService.setParams({
       [paramName]: event.urlValue || null,
       page: 1
     });
-  }
-
-  /**
-   * Reset layout to default configuration
-   */
-  resetLayout(): void {
-    this.userPreferences.clearGoldenLayoutConfig();
-    this.goldenLayout.loadLayout(this.getDefaultLayoutConfig());
   }
 }
