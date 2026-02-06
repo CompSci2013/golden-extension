@@ -14,6 +14,7 @@ import {
   Component,
   ElementRef,
   EventEmitter,
+  HostListener,
   Input,
   NgZone,
   OnDestroy,
@@ -186,6 +187,29 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
     setTimeout(() => {
       this.initializeDockview();
     }, 100);
+  }
+
+  /**
+   * Handle custom panel-resize events dispatched when CollapsiblePanelWrapper is resized
+   * Recalculates Dockview layout to fill new container dimensions
+   */
+  @HostListener('window:panel-resize')
+  onPanelResize(): void {
+    if (this.dockviewApi) {
+      const container = this.dockviewContainer.nativeElement;
+      const rect = container.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        this.dockviewApi.layout(rect.width, rect.height);
+      }
+    }
+  }
+
+  /**
+   * Handle window resize events
+   */
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.onPanelResize();
   }
 
   ngOnDestroy(): void {

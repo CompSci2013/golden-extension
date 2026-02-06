@@ -35,7 +35,7 @@ import {
 
 // Import all panel components
 import { QueryControlComponent } from '../../../../framework/components/query-control/query-control.component';
-import { StatisticsPanel2Component } from '../../../../framework/components/statistics-panel-2/statistics-panel-2.component';
+import { DockviewStatisticsPanelComponent } from '../../../../framework/components/dockview-statistics-panel/dockview-statistics-panel.component';
 import { DynamicResultsTableComponent } from '../../../../framework/components/dynamic-results-table/dynamic-results-table.component';
 import { BasePickerComponent } from '../../../../framework/components/base-picker/base-picker.component';
 
@@ -133,14 +133,14 @@ import { BasePickerComponent } from '../../../../framework/components/base-picke
                   [defaultHeight]="getDefaultHeight('statistics')"
                   [minHeight]="getMinHeight('statistics')"
                   [isPoppedOut]="isPanelPoppedOut('statistics')"
-                  (popOutClick)="popOutPanel($event, 'statistics-2')">
-                  <app-statistics-panel-2
+                  (popOutClick)="popOutPanel($event, 'dockview-statistics')">
+                  <app-dockview-statistics-panel
                     [domainConfig]="domainConfig"
                     [chartIds]="['manufacturer', 'top-models']"
                     [isPanelPoppedOut]="isPanelPoppedOut"
                     [poppedOutPanels$]="poppedOutPanels$"
                     (chartPopOut)="onChartPopOut($event)">
-                  </app-statistics-panel-2>
+                  </app-dockview-statistics-panel>
                 </app-collapsible-panel-wrapper>
               }
               @case ('statistics-2') {
@@ -152,14 +152,14 @@ import { BasePickerComponent } from '../../../../framework/components/base-picke
                   [defaultHeight]="getDefaultHeight('statistics-2')"
                   [minHeight]="getMinHeight('statistics-2')"
                   [isPoppedOut]="isPanelPoppedOut('statistics-2')"
-                  (popOutClick)="popOutPanel($event, 'statistics-2')">
-                  <app-statistics-panel-2
+                  (popOutClick)="popOutPanel($event, 'dockview-statistics')">
+                  <app-dockview-statistics-panel
                     [domainConfig]="domainConfig"
                     [chartIds]="['body-class', 'year']"
                     [isPanelPoppedOut]="isPanelPoppedOut"
                     [poppedOutPanels$]="poppedOutPanels$"
                     (chartPopOut)="onChartPopOut($event)">
-                  </app-statistics-panel-2>
+                  </app-dockview-statistics-panel>
                 </app-collapsible-panel-wrapper>
               }
               @case ('results-table') {
@@ -268,7 +268,7 @@ import { BasePickerComponent } from '../../../../framework/components/base-picke
     TooltipModule,
     CollapsiblePanelWrapperComponent,
     QueryControlComponent,
-    StatisticsPanel2Component,
+    DockviewStatisticsPanelComponent,
     DynamicResultsTableComponent,
     BasePickerComponent
   ]
