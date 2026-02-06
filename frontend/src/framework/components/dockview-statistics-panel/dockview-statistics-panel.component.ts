@@ -300,6 +300,11 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
     }
 
     this.cdr.markForCheck();
+
+    // Dispatch panel-resize event after layout settles so Plotly charts resize
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('panel-resize'));
+    }, 150);
   }
 
   /**
@@ -400,6 +405,11 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
     if (rect.width > 0 && rect.height > 0) {
       this.dockviewApi.layout(rect.width, rect.height);
     }
+
+    // Dispatch panel-resize event after layout settles so Plotly charts resize
+    setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('panel-resize'));
+    }, 50);
   }
 
   // ============================================================================
