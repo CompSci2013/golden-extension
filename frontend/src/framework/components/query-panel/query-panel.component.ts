@@ -69,7 +69,7 @@ export class QueryPanelComponent<TFilters = any, TData = any, TStatistics = any>
 
   readonly environment = environment;
 
-  @Input() domainConfig!: DomainConfig<TFilters, TData, TStatistics>;
+  @Input({ required: true }) domainConfig!: DomainConfig<TFilters, TData, TStatistics>;
 
   /**
    * Emits when URL parameters should be updated with new filter values

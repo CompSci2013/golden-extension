@@ -78,7 +78,7 @@ export class StatisticsPanel2Component implements OnInit, OnDestroy {
 
   readonly environment = environment;
 
-  @Input() domainConfig!: DomainConfig<any, any, any>;
+  @Input({ required: true }) domainConfig!: DomainConfig<any, any, any>;
 
   /**
    * Optional subset of chart IDs to display

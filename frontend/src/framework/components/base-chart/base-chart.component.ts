@@ -228,7 +228,7 @@ export class BaseChartComponent implements OnInit, AfterViewInit, OnDestroy, OnC
   /**
    * Chart data source implementation (required input) that transforms statistics into Plotly-ready data
    */
-  @Input() dataSource!: ChartDataSource;
+  @Input({ required: true }) dataSource!: ChartDataSource;
 
   /**
    * Statistics data to be visualized by the chart via the dataSource

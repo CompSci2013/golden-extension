@@ -73,7 +73,7 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
   // Inputs
   // ============================================================================
 
-  @Input() domainConfig!: DomainConfig<any, any, any>;
+  @Input({ required: true }) domainConfig!: DomainConfig<any, any, any>;
 
   /**
    * Chart IDs to display in dockview panels

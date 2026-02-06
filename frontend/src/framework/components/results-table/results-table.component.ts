@@ -65,7 +65,7 @@ export class ResultsTableComponent<TFilters = any, TData = any, TStatistics = an
 
   readonly environment = environment;
 
-  @Input() domainConfig!: DomainConfig<TFilters, TData, TStatistics>;
+  @Input({ required: true }) domainConfig!: DomainConfig<TFilters, TData, TStatistics>;
 
   // ============================================================================
   // Observable Streams (from ResourceManagementService)

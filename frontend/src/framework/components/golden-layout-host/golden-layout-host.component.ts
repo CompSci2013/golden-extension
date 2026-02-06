@@ -80,7 +80,7 @@ export class GoldenLayoutHostComponent implements AfterViewInit, OnDestroy {
   @ViewChild('goldenLayoutHost', { static: true }) hostElement!: ElementRef<HTMLElement>;
   @ViewChild('componentContainer', { read: ViewContainerRef, static: true }) componentContainer!: ViewContainerRef;
 
-  @Input() layoutConfig!: LayoutConfig;
+  @Input({ required: true }) layoutConfig!: LayoutConfig;
   @Output() layoutChanged = new EventEmitter<ResolvedLayoutConfig>();
   @Output() stateChanged = new EventEmitter<ResolvedLayoutConfig>();
 

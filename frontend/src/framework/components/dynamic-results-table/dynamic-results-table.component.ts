@@ -61,7 +61,7 @@ export class DynamicResultsTableComponent<TFilters = any, TData = any, TStatisti
 
   readonly environment = environment;
 
-  @Input() domainConfig!: DomainConfig<TFilters, TData, TStatistics>;
+  @Input({ required: true }) domainConfig!: DomainConfig<TFilters, TData, TStatistics>;
 
   @Output() urlParamsChange = new EventEmitter<{ [key: string]: any }>();
 

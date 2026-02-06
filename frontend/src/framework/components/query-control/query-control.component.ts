@@ -122,7 +122,7 @@ export class QueryControlComponent<TFilters = any, TData = any, TStatistics = an
 
   readonly environment = environment;
 
-  @Input() domainConfig!: DomainConfig<TFilters, TData, TStatistics>;
+  @Input({ required: true }) domainConfig!: DomainConfig<TFilters, TData, TStatistics>;
 
   @Output() urlParamsChange = new EventEmitter<{ [key: string]: any }>();
   @Output() clearAllFilters = new EventEmitter<void>();
