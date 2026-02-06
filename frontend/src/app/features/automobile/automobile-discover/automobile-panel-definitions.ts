@@ -6,7 +6,7 @@
  *
  * Architecture: Simple exported constants for panel metadata.
  * The registry pattern was considered but rejected as it provides
- * no rendering benefit at 6-panel scale (reassess at 15 panels).
+ * no rendering benefit at 5-panel scale (reassess at 15 panels).
  */
 
 /**
@@ -33,8 +33,7 @@ export type AutomobilePanelId =
   | 'query-control'
   | 'manufacturer-model-picker'
   | 'statistics'
-  | 'chart-body-class'
-  | 'chart-year'
+  | 'statistics-2'
   | 'results-table';
 
 /**
@@ -62,17 +61,10 @@ export const AUTOMOBILE_PANELS: Record<AutomobilePanelId, PanelMetadata> = {
     minHeight: 150,
     showPopOut: true
   },
-  'chart-body-class': {
-    title: 'Vehicles by Body Class',
-    defaultCollapsed: true,
-    defaultHeight: 250,
-    minHeight: 150,
-    showPopOut: true
-  },
-  'chart-year': {
-    title: 'Vehicles by Year',
-    defaultCollapsed: true,
-    defaultHeight: 250,
+  'statistics-2': {
+    title: 'Statistics 2',
+    defaultCollapsed: false,
+    defaultHeight: 300,
     minHeight: 150,
     showPopOut: true
   },
@@ -93,8 +85,7 @@ export const AUTOMOBILE_DEFAULT_PANEL_ORDER: readonly AutomobilePanelId[] = [
   'query-control',
   'manufacturer-model-picker',
   'statistics',
-  'chart-body-class',
-  'chart-year',
+  'statistics-2',
   'results-table'
 ] as const;
 

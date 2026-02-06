@@ -56,8 +56,7 @@ export class UserPreferencesService {
     'query-control',
     'manufacturer-model-picker',
     'statistics',
-    'chart-body-class',
-    'chart-year',
+    'statistics-2',
     'results-table'
   ];
 

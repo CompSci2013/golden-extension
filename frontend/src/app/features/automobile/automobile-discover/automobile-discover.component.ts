@@ -36,7 +36,6 @@ import {
 // Import all panel components
 import { QueryControlComponent } from '../../../../framework/components/query-control/query-control.component';
 import { StatisticsPanel2Component } from '../../../../framework/components/statistics-panel-2/statistics-panel-2.component';
-import { BaseChartComponent } from '../../../../framework/components/base-chart/base-chart.component';
 import { DynamicResultsTableComponent } from '../../../../framework/components/dynamic-results-table/dynamic-results-table.component';
 import { BasePickerComponent } from '../../../../framework/components/base-picker/base-picker.component';
 
@@ -144,40 +143,23 @@ import { BasePickerComponent } from '../../../../framework/components/base-picke
                   </app-statistics-panel-2>
                 </app-collapsible-panel-wrapper>
               }
-              @case ('chart-body-class') {
+              @case ('statistics-2') {
                 <app-collapsible-panel-wrapper
-                  panelId="chart-body-class"
-                  [title]="getTitle('chart-body-class')"
+                  panelId="statistics-2"
+                  [title]="getTitle('statistics-2')"
                   [showPopOut]="true"
-                  [defaultCollapsed]="getDefaultCollapsed('chart-body-class')"
-                  [defaultHeight]="getDefaultHeight('chart-body-class')"
-                  [minHeight]="getMinHeight('chart-body-class')"
-                  [isPoppedOut]="isPanelPoppedOut('chart-body-class')"
-                  (popOutClick)="popOutPanel($event, 'chart')">
-                  <app-base-chart
-                    [dataSource]="getChartDataSource('body-class')!"
-                    [statistics]="resourceService.statistics$ | async"
-                    [highlights]="resourceService.highlights$ | async"
-                    (chartClick)="onStandaloneChartClick($event, getChartDataSource('body-class'))">
-                  </app-base-chart>
-                </app-collapsible-panel-wrapper>
-              }
-              @case ('chart-year') {
-                <app-collapsible-panel-wrapper
-                  panelId="chart-year"
-                  [title]="getTitle('chart-year')"
-                  [showPopOut]="true"
-                  [defaultCollapsed]="getDefaultCollapsed('chart-year')"
-                  [defaultHeight]="getDefaultHeight('chart-year')"
-                  [minHeight]="getMinHeight('chart-year')"
-                  [isPoppedOut]="isPanelPoppedOut('chart-year')"
-                  (popOutClick)="popOutPanel($event, 'chart')">
-                  <app-base-chart
-                    [dataSource]="getChartDataSource('year')!"
-                    [statistics]="resourceService.statistics$ | async"
-                    [highlights]="resourceService.highlights$ | async"
-                    (chartClick)="onStandaloneChartClick($event, getChartDataSource('year'))">
-                  </app-base-chart>
+                  [defaultCollapsed]="getDefaultCollapsed('statistics-2')"
+                  [defaultHeight]="getDefaultHeight('statistics-2')"
+                  [minHeight]="getMinHeight('statistics-2')"
+                  [isPoppedOut]="isPanelPoppedOut('statistics-2')"
+                  (popOutClick)="popOutPanel($event, 'statistics-2')">
+                  <app-statistics-panel-2
+                    [domainConfig]="domainConfig"
+                    [chartIds]="['body-class', 'year']"
+                    [isPanelPoppedOut]="isPanelPoppedOut"
+                    [poppedOutPanels$]="poppedOutPanels$"
+                    (chartPopOut)="onChartPopOut($event)">
+                  </app-statistics-panel-2>
                 </app-collapsible-panel-wrapper>
               }
               @case ('results-table') {
@@ -287,7 +269,6 @@ import { BasePickerComponent } from '../../../../framework/components/base-picke
     CollapsiblePanelWrapperComponent,
     QueryControlComponent,
     StatisticsPanel2Component,
-    BaseChartComponent,
     DynamicResultsTableComponent,
     BasePickerComponent
   ]
@@ -480,10 +461,6 @@ export class AutomobileDiscoverComponent<TFilters = any, TData = any, TStatistic
   isPanelPoppedOut = (panelId: string): boolean => {
     return this.popOutManager.isPoppedOut(panelId);
   };
-
-  getChartDataSource(chartId: string): ChartDataSource | undefined {
-    return this.domainConfig.chartDataSources?.[chartId];
-  }
 
   popOutPanel(panelId: string, panelType: string): void {
     this.popOutManager.openPopOut(panelId, panelType);
