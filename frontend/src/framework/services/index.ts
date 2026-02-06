@@ -14,3 +14,4 @@ export * from './request-coordinator.service';
 export * from './resource-management.service';
 export * from './url-state.service';
 export * from './user-preferences.service';
+export * from './golden-layout.service';

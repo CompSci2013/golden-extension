@@ -516,4 +516,98 @@ export class UserPreferencesService {
     // Default to 'automobiles' if extraction fails
     return 'automobiles';
   }
+
+  // ============================================================================
+  // GoldenLayout Configuration Methods
+  // ============================================================================
+
+  /**
+   * Save GoldenLayout configuration for the current domain
+   * Called when user rearranges panels in GoldenLayout
+   *
+   * @param config - GoldenLayout ResolvedLayoutConfig to save
+   */
+  saveGoldenLayoutConfig(config: any): void {
+    const key = this.getPrefKey('goldenLayoutConfig');
+
+    // Update full preferences object
+    const domain = this.currentDomain;
+    if (!this.fullPreferences[domain]) {
+      this.fullPreferences[domain] = {};
+    }
+    this.fullPreferences[domain].goldenLayoutConfig = config;
+
+    // Try saving to backend API first
+    this.savePreferencesToBackend(this.fullPreferences).pipe(
+      catchError(() => {
+        // Fall back to localStorage
+        this.saveToLocalStorage('goldenLayoutConfig', config);
+        return of(null);
+      })
+    ).subscribe();
+  }
+
+  /**
+   * Load GoldenLayout configuration for the current domain
+   * Returns null if no saved configuration exists
+   *
+   * @returns GoldenLayout LayoutConfig or null
+   */
+  loadGoldenLayoutConfig(): any | null {
+    // First check in-memory preferences (from backend API)
+    const domain = this.currentDomain;
+    if (this.fullPreferences[domain]?.goldenLayoutConfig) {
+      return this.fullPreferences[domain].goldenLayoutConfig;
+    }
+
+    // Fall back to localStorage
+    if (!this.storageAvailable) {
+      return null;
+    }
+
+    try {
+      const key = this.getPrefKey('goldenLayoutConfig');
+      const stored = localStorage.getItem(key);
+
+      if (stored) {
+        return JSON.parse(stored);
+      }
+    } catch (e) {
+      // JSON parse error or other issues
+      if (isDevMode()) {
+        console.debug('[UserPreferencesService] Failed to load GoldenLayout config:', e);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Clear GoldenLayout configuration for the current domain
+   * Resets layout to default configuration
+   */
+  clearGoldenLayoutConfig(): void {
+    const domain = this.currentDomain;
+
+    // Remove from in-memory preferences
+    if (this.fullPreferences[domain]) {
+      delete this.fullPreferences[domain].goldenLayoutConfig;
+    }
+
+    // Try saving to backend API first (will remove from backend)
+    this.savePreferencesToBackend(this.fullPreferences).pipe(
+      catchError(() => {
+        // Fall back to localStorage removal
+        if (this.storageAvailable) {
+          try {
+            const key = this.getPrefKey('goldenLayoutConfig');
+            localStorage.removeItem(key);
+          } catch (e) {
+            this.handleStorageError(e);
+          }
+        }
+        return of(null);
+      })
+    ).subscribe();
+  }
 }

@@ -37,6 +37,8 @@
               }
             ],
             "styles": [
+              "node_modules/golden-layout/dist/css/goldenlayout-base.css",
+              "node_modules/golden-layout/dist/css/themes/goldenlayout-dark-theme.css",
               "node_modules/dockview-core/dist/styles/dockview.css",
               "src/styles.scss"
             ],
