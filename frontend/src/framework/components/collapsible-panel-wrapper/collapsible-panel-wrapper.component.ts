@@ -326,6 +326,9 @@ export class CollapsiblePanelWrapperComponent implements OnInit, OnDestroy {
       // Save the new height
       this.saveHeight();
       this.heightChange.emit(this.currentHeight);
+
+      // Dispatch custom event for child components (e.g., Plotly charts) to resize
+      window.dispatchEvent(new CustomEvent('panel-resize'));
     };
 
     document.addEventListener('mousemove', onMouseMove);

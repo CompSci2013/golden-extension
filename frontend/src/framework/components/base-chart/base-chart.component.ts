@@ -510,6 +510,21 @@ export class BaseChartComponent implements OnInit, AfterViewInit, OnDestroy, OnC
    */
   @HostListener('window:resize')
   onWindowResize(): void {
+    this.resizeChart();
+  }
+
+  /**
+   * Handle custom panel-resize events dispatched when CollapsiblePanelWrapper is resized
+   */
+  @HostListener('window:panel-resize')
+  onPanelResize(): void {
+    this.resizeChart();
+  }
+
+  /**
+   * Resize the Plotly chart to fit container
+   */
+  private resizeChart(): void {
     if (this.plotlyElement) {
       Plotly.Plots.resize(this.plotlyElement);
 
