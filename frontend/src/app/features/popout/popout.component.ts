@@ -48,7 +48,7 @@ import { IS_POPOUT_TOKEN } from '../../../framework/tokens/popout.token';
     ResourceManagementService,
     { provide: IS_POPOUT_TOKEN, useValue: true }
   ],
-  imports: [CommonModule, RouterOutlet]
+  imports: [RouterOutlet]
 })
 export class PopoutComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();

@@ -24,7 +24,7 @@ import {
   HostListener,
   Optional
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ActivatedRoute } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -216,7 +216,7 @@ export abstract class ChartDataSource<TStatistics = any> {
     templateUrl: './base-chart.component.html',
     styleUrls: ['./base-chart.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, ButtonModule]
+    imports: [ButtonModule]
 })
 export class BaseChartComponent implements OnInit, AfterViewInit, OnDestroy, OnChanges {
   /**

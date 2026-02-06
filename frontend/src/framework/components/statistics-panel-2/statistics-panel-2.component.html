@@ -1,42 +1,46 @@
 <!-- Statistics Panel 2 Component Template - CDK Mixed Orientation Chart Grid -->
 <div class="statistics-content" [attr.data-testid]="environment.includeTestIds ? 'statistics-panel-2' : null">
   <!-- No data message -->
-  <div *ngIf="!(statistics$ | async)" class="no-data-message">
-    <i class="pi pi-info-circle"></i>
-    <p>No statistics available. Add filters or select data to view distributions.</p>
-  </div>
+  @if (!(statistics$ | async)) {
+    <div class="no-data-message">
+      <i class="pi pi-info-circle"></i>
+      <p>No statistics available. Add filters or select data to view distributions.</p>
+    </div>
+  }
 
   <!-- Chart Grid with CDK Drag-Drop -->
-  <div
-    *ngIf="statistics$ | async"
-    cdkDropList
-    cdkDropListOrientation="horizontal"
-    (cdkDropListDropped)="onChartDrop($event)"
-    class="chart-grid">
-    <ng-container *ngFor="let chartId of chartOrder">
-      <div *ngIf="getDataSource(chartId) as dataSource" class="chart-box" cdkDrag>
-        <!-- Drag Handle -->
-        <div class="chart-drag-handle" cdkDragHandle>
-          <i class="pi pi-bars"></i>
-        </div>
-        <ng-container *ngIf="isInPopOut || !isPanelPoppedOut('chart-' + chartId); else chartPoppedOut">
-          <app-base-chart
-            [dataSource]="dataSource"
-            [statistics]="statistics$ | async"
-            [highlights]="highlights$ | async"
-            [selectedValue]="null"
-            [canPopOut]="!isInPopOut"
-            (popOutClick)="onChartPopOut(chartId)"
-            (chartClick)="onChartClick($event, chartId)">
-          </app-base-chart>
-        </ng-container>
-        <ng-template #chartPoppedOut>
-          <div class="popout-placeholder">
-            <i class="pi pi-external-link"></i>
-            <span>Chart is open in a separate window</span>
+  @if (statistics$ | async) {
+    <div
+      cdkDropList
+      cdkDropListOrientation="horizontal"
+      (cdkDropListDropped)="onChartDrop($event)"
+      class="chart-grid">
+      @for (chartId of chartOrder; track chartId) {
+        @if (getDataSource(chartId); as dataSource) {
+          <div class="chart-box" cdkDrag>
+            <!-- Drag Handle -->
+            <div class="chart-drag-handle" cdkDragHandle>
+              <i class="pi pi-bars"></i>
+            </div>
+            @if (isInPopOut || !isPanelPoppedOut('chart-' + chartId)) {
+              <app-base-chart
+                [dataSource]="dataSource"
+                [statistics]="statistics$ | async"
+                [highlights]="highlights$ | async"
+                [selectedValue]="null"
+                [canPopOut]="!isInPopOut"
+                (popOutClick)="onChartPopOut(chartId)"
+                (chartClick)="onChartClick($event, chartId)">
+              </app-base-chart>
+            } @else {
+              <div class="popout-placeholder">
+                <i class="pi pi-external-link"></i>
+                <span>Chart is open in a separate window</span>
+              </div>
+            }
           </div>
-        </ng-template>
-      </div>
-    </ng-container>
-  </div>
+        }
+      }
+    </div>
+  }
 </div>

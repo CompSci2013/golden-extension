@@ -35,7 +35,7 @@ import { ChipModule } from 'primeng/chip';
 
 import { ButtonModule } from 'primeng/button';
 import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
+
 import { Dropdown, DropdownModule } from 'primeng/dropdown';
 
 /**
@@ -100,7 +100,7 @@ interface ActiveFilter {
     styleUrls: ['./query-control.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: true,
-    imports: [CommonModule, DropdownModule, FormsModule, ButtonModule, ChipModule, TooltipModule, DialogModule, SharedModule, InputTextModule, ProgressSpinnerModule, CheckboxModule, InputNumberModule]
+    imports: [DropdownModule, FormsModule, ButtonModule, ChipModule, TooltipModule, DialogModule, SharedModule, InputTextModule, ProgressSpinnerModule, CheckboxModule, InputNumberModule]
 })
 export class QueryControlComponent<TFilters = any, TData = any, TStatistics = any>
   implements OnInit, OnDestroy {

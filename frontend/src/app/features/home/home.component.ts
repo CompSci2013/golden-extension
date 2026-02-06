@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterModule } from '@angular/router';
-import { CommonModule } from '@angular/common';
+
 
 /**
  * Home Component - Landing Page
@@ -20,7 +20,7 @@ import { CommonModule } from '@angular/common';
     templateUrl: './home.component.html',
     styleUrls: ['./home.component.scss'],
     standalone: true,
-    imports: [CommonModule, RouterModule]
+    imports: [RouterModule]
 })
 export class HomeComponent {
 }

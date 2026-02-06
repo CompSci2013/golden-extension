@@ -28,46 +28,52 @@
   </div>
 
   <!-- Active Filters -->
-  <div *ngIf="activeFilters.length > 0" class="active-filters">
-    <label class="active-filters-label">Active Filters:</label>
-    <div class="filter-chips">
-      <p-chip
-        *ngFor="let filter of activeFilters"
-        [label]="getChipLabel(filter)"
-        [removable]="true"
-        (onRemove)="removeFilter(filter); $event.stopPropagation()"
-        (click)="onChipClick($event, filter)"
-        styleClass="filter-chip"
-        [pTooltip]="getChipTooltip(filter)"
-        tooltipPosition="top">
-      </p-chip>
+  @if (activeFilters.length > 0) {
+    <div class="active-filters">
+      <label class="active-filters-label">Active Filters:</label>
+      <div class="filter-chips">
+        @for (filter of activeFilters; track filter) {
+          <p-chip
+            [label]="getChipLabel(filter)"
+            [removable]="true"
+            (onRemove)="removeFilter(filter); $event.stopPropagation()"
+            (click)="onChipClick($event, filter)"
+            styleClass="filter-chip"
+            [pTooltip]="getChipTooltip(filter)"
+            tooltipPosition="top">
+          </p-chip>
+        }
+      </div>
     </div>
-  </div>
+  }
 
   <!-- Active Highlights -->
-  <div *ngIf="activeHighlights.length > 0" class="active-highlights">
-    <div class="highlights-header">
-      <label class="active-highlights-label">Active Highlights:</label>
-      <a
-        href="javascript:void(0)"
-        class="clear-highlights-link"
-        (click)="clearAllHighlights()">
-        Clear All Highlights
-      </a>
+  @if (activeHighlights.length > 0) {
+    <div class="active-highlights">
+      <div class="highlights-header">
+        <label class="active-highlights-label">Active Highlights:</label>
+        <a
+          href="javascript:void(0)"
+          class="clear-highlights-link"
+          (click)="clearAllHighlights()">
+          Clear All Highlights
+        </a>
+      </div>
+      <div class="highlight-chips">
+        @for (highlight of activeHighlights; track highlight) {
+          <p-chip
+            [label]="getChipLabel(highlight)"
+            [removable]="true"
+            (onRemove)="removeHighlight(highlight); $event.stopPropagation()"
+            (click)="onHighlightChipClick($event, highlight)"
+            styleClass="highlight-chip"
+            [pTooltip]="getChipTooltip(highlight)"
+            tooltipPosition="top">
+          </p-chip>
+        }
+      </div>
     </div>
-    <div class="highlight-chips">
-      <p-chip
-        *ngFor="let highlight of activeHighlights"
-        [label]="getChipLabel(highlight)"
-        [removable]="true"
-        (onRemove)="removeHighlight(highlight); $event.stopPropagation()"
-        (click)="onHighlightChipClick($event, highlight)"
-        styleClass="highlight-chip"
-        [pTooltip]="getChipTooltip(highlight)"
-        tooltipPosition="top">
-      </p-chip>
-    </div>
-  </div>
+  }
 
   <!-- Multiselect Filter Dialog -->
   <p-dialog
@@ -90,75 +96,89 @@
     <p class="dialog-subtitle">{{ multiselectDialogSubtitle }}</p>
 
     <!-- Search Box with keyboard navigation -->
-    <div *ngIf="!loadingOptions && !optionsError" class="p-input-icon-left search-box">
-      <i class="pi pi-search"></i>
-      <input
-        #searchInput
-        type="text"
-        pInputText
-        [(ngModel)]="searchQuery"
-        [placeholder]="currentFilterDef?.searchPlaceholder || 'Search...'"
-        (ngModelChange)="onSearchChange($event)"
-        (keydown)="onOptionsKeydown($event)"
-        class="w-full"
-        role="combobox"
-        aria-autocomplete="list"
-        [attr.aria-expanded]="filteredOptions.length > 0"
-        [attr.aria-controls]="'options-listbox'"
-        [attr.aria-activedescendant]="focusedOptionIndex >= 0 ? 'option-' + focusedOptionIndex : null"
-        />
-    </div>
+    @if (!loadingOptions && !optionsError) {
+      <div class="p-input-icon-left search-box">
+        <i class="pi pi-search"></i>
+        <input
+          #searchInput
+          type="text"
+          pInputText
+          [(ngModel)]="searchQuery"
+          [placeholder]="currentFilterDef?.searchPlaceholder || 'Search...'"
+          (ngModelChange)="onSearchChange($event)"
+          (keydown)="onOptionsKeydown($event)"
+          class="w-full"
+          role="combobox"
+          aria-autocomplete="list"
+          [attr.aria-expanded]="filteredOptions.length > 0"
+          [attr.aria-controls]="'options-listbox'"
+          [attr.aria-activedescendant]="focusedOptionIndex >= 0 ? 'option-' + focusedOptionIndex : null"
+          />
+      </div>
+    }
 
     <!-- Loading State -->
-    <div *ngIf="loadingOptions" class="loading-state">
-      <p-progressSpinner [style]="{width: '50px', height: '50px'}"></p-progressSpinner>
-      <p>Loading options...</p>
-    </div>
+    @if (loadingOptions) {
+      <div class="loading-state">
+        <p-progressSpinner [style]="{width: '50px', height: '50px'}"></p-progressSpinner>
+        <p>Loading options...</p>
+      </div>
+    }
 
     <!-- Error State -->
-    <div *ngIf="optionsError" class="error-state">
-      <i class="pi pi-exclamation-triangle"></i>
-      <p>{{ optionsError }}</p>
-      <p-button
-        label="Retry"
-        icon="pi pi-refresh"
-        (onClick)="retryLoadOptions()"
-        styleClass="p-button-sm">
-      </p-button>
-    </div>
+    @if (optionsError) {
+      <div class="error-state">
+        <i class="pi pi-exclamation-triangle"></i>
+        <p>{{ optionsError }}</p>
+        <p-button
+          label="Retry"
+          icon="pi pi-refresh"
+          (onClick)="retryLoadOptions()"
+          styleClass="p-button-sm">
+        </p-button>
+      </div>
+    }
 
     <!-- Options List (WAI-ARIA Multiselect Listbox) -->
-    <div
-      *ngIf="!loadingOptions && !optionsError"
-      class="options-list"
-      role="listbox"
-      id="options-listbox"
-      aria-multiselectable="true"
-      [attr.aria-label]="currentFilterDef?.label + ' options'">
+    @if (!loadingOptions && !optionsError) {
       <div
-        *ngFor="let option of filteredOptions; let i = index"
-        class="option-item"
-        [class.focused]="isOptionFocused(i)"
-        [class.selected]="isOptionSelected(option.value)"
-        [attr.data-index]="i"
-        [id]="'option-' + i"
-        role="option"
-        [attr.aria-selected]="isOptionSelected(option.value)"
-        (click)="onOptionClick(i, option.value)">
-        <span class="option-checkbox" [class.checked]="isOptionSelected(option.value)">
-          <i *ngIf="isOptionSelected(option.value)" class="pi pi-check"></i>
-        </span>
-        <span class="option-label">{{ option.label }}</span>
+        class="options-list"
+        role="listbox"
+        id="options-listbox"
+        aria-multiselectable="true"
+        [attr.aria-label]="currentFilterDef?.label + ' options'">
+        @for (option of filteredOptions; track option; let i = $index) {
+          <div
+            class="option-item"
+            [class.focused]="isOptionFocused(i)"
+            [class.selected]="isOptionSelected(option.value)"
+            [attr.data-index]="i"
+            [id]="'option-' + i"
+            role="option"
+            [attr.aria-selected]="isOptionSelected(option.value)"
+            (click)="onOptionClick(i, option.value)">
+            <span class="option-checkbox" [class.checked]="isOptionSelected(option.value)">
+              @if (isOptionSelected(option.value)) {
+                <i class="pi pi-check"></i>
+              }
+            </span>
+            <span class="option-label">{{ option.label }}</span>
+          </div>
+        }
+        @if (filteredOptions.length === 0) {
+          <div class="no-results">
+            <p>No options found</p>
+          </div>
+        }
       </div>
-      <div *ngIf="filteredOptions.length === 0" class="no-results">
-        <p>No options found</p>
-      </div>
-    </div>
+    }
 
     <!-- Selection Summary -->
-    <div *ngIf="selectedOptions.length > 0 && !loadingOptions" class="selection-summary">
-      <span>Selected ({{ selectedOptions.length }}): {{ getSelectionSummary() }}</span>
-    </div>
+    @if (selectedOptions.length > 0 && !loadingOptions) {
+      <div class="selection-summary">
+        <span>Selected ({{ selectedOptions.length }}): {{ getSelectionSummary() }}</span>
+      </div>
+    }
 
     <ng-template pTemplate="footer">
       <p-button

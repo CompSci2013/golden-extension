@@ -4,29 +4,29 @@
 
   <!-- Chart components rendered in hidden container, moved into dockview panels via DOM manipulation -->
   <div class="charts-hidden-container">
-    <ng-container *ngFor="let chartId of chartIds">
+    @for (chartId of chartIds; track chartId) {
       <div #chartElement [attr.data-chart-id]="chartId" class="chart-wrapper" style="display: none;">
         <!-- Show chart or placeholder based on pop-out state -->
-        <ng-container *ngIf="!isChartPoppedOut(chartId); else chartPoppedOutPlaceholder">
-          <app-base-chart
-            *ngIf="getDataSource(chartId) as dataSource"
-            [dataSource]="dataSource"
-            [statistics]="statistics"
-            [highlights]="highlights"
-            [selectedValue]="null"
-            [hideTitle]="true"
-            [canPopOut]="true"
-            (chartClick)="onChartClick($event, chartId)"
-            (popOutClick)="onChartPopOut(chartId)">
-          </app-base-chart>
-        </ng-container>
-        <ng-template #chartPoppedOutPlaceholder>
+        @if (!isChartPoppedOut(chartId)) {
+          @if (getDataSource(chartId); as dataSource) {
+            <app-base-chart
+              [dataSource]="dataSource"
+              [statistics]="statistics"
+              [highlights]="highlights"
+              [selectedValue]="null"
+              [hideTitle]="true"
+              [canPopOut]="true"
+              (chartClick)="onChartClick($event, chartId)"
+              (popOutClick)="onChartPopOut(chartId)">
+            </app-base-chart>
+          }
+        } @else {
           <div class="popout-placeholder">
             <i class="pi pi-external-link"></i>
             <span>Chart is open in a separate window</span>
           </div>
-        </ng-template>
+        }
       </div>
-    </ng-container>
+    }
   </div>
 </div>

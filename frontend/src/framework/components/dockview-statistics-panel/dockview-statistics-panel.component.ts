@@ -26,7 +26,7 @@ import {
 } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { CommonModule } from '@angular/common';
+
 import { createDockview, DockviewApi, IContentRenderer, themeDark } from 'dockview-core';
 import { DomainConfig } from '../../models/domain-config.interface';
 import { PopOutMessageType } from '../../models/popout.interface';
@@ -56,7 +56,7 @@ import { ChartDataSource, BaseChartComponent } from '../base-chart/base-chart.co
   styleUrls: ['./dockview-statistics-panel.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  imports: [CommonModule, BaseChartComponent]
+  imports: [BaseChartComponent]
 })
 export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, OnDestroy {
 

@@ -12,7 +12,7 @@ import {
   ViewChild,
   ViewContainerRef
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import {
   ComponentContainer,
   GoldenLayout,
@@ -55,7 +55,7 @@ type ComponentRefMap = Map<ComponentContainer, ComponentRef<any>>;
 @Component({
   selector: 'app-golden-layout-host',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
     <div class="golden-layout-host" #goldenLayoutHost>
       <ng-container #componentContainer></ng-container>

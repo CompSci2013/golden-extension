@@ -59,26 +59,28 @@
 
     <!-- Body Class Chart -->
     <ng-template #bodyClassChartTemplate>
-      <app-base-chart
-        *ngIf="getChartDataSource('body-class') as bodyClassDataSource"
-        [dataSource]="bodyClassDataSource"
-        [statistics]="resourceService.statistics$ | async"
-        [highlights]="resourceService.highlights$ | async"
-        [selectedValue]="null"
-        (chartClick)="onStandaloneChartClick($event, bodyClassDataSource)">
-      </app-base-chart>
+      @if (getChartDataSource('body-class'); as bodyClassDataSource) {
+        <app-base-chart
+          [dataSource]="bodyClassDataSource"
+          [statistics]="resourceService.statistics$ | async"
+          [highlights]="resourceService.highlights$ | async"
+          [selectedValue]="null"
+          (chartClick)="onStandaloneChartClick($event, bodyClassDataSource)">
+        </app-base-chart>
+      }
     </ng-template>
 
     <!-- Year Chart -->
     <ng-template #yearChartTemplate>
-      <app-base-chart
-        *ngIf="getChartDataSource('year') as yearDataSource"
-        [dataSource]="yearDataSource"
-        [statistics]="resourceService.statistics$ | async"
-        [highlights]="resourceService.highlights$ | async"
-        [selectedValue]="null"
-        (chartClick)="onStandaloneChartClick($event, yearDataSource)">
-      </app-base-chart>
+      @if (getChartDataSource('year'); as yearDataSource) {
+        <app-base-chart
+          [dataSource]="yearDataSource"
+          [statistics]="resourceService.statistics$ | async"
+          [highlights]="resourceService.highlights$ | async"
+          [selectedValue]="null"
+          (chartClick)="onStandaloneChartClick($event, yearDataSource)">
+        </app-base-chart>
+      }
     </ng-template>
 
     <!-- Results Table -->

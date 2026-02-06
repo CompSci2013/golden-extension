@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+
 import { Component, Injector, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { RouterOutlet, RouterLink, Router, NavigationEnd } from '@angular/router';
 import { TieredMenu } from 'primeng/tieredmenu';
@@ -44,7 +44,7 @@ import packageJson from '../../package.json';
 @Component({
     selector: 'app-root',
     standalone: true,
-    imports: [CommonModule, RouterOutlet, RouterLink, TieredMenuModule, ToastModule],
+    imports: [RouterOutlet, RouterLink, TieredMenuModule, ToastModule],
     templateUrl: './app.component.html',
     styleUrls: ['./app.component.scss']
 })
