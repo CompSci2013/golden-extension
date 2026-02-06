@@ -41,7 +41,7 @@ import { DynamicResultsTableComponent } from '../../../../framework/components/d
 import { BasePickerComponent } from '../../../../framework/components/base-picker/base-picker.component';
 
 /**
- * Automobile Discover Component (Trial 004 v2.0)
+ * Automobile Discover Component
  *
  * Main discovery page using CDK drag-drop for panel reordering with resize support.
  *
@@ -52,12 +52,12 @@ import { BasePickerComponent } from '../../../../framework/components/base-picke
  * - Template-driven rendering with @switch (appropriate for 6 panels)
  * - Pop-out support for multi-monitor workflows
  *
- * Architecture (per Trial 004 design):
- * - No GoldenLayout in outer container (replaced with flexbox)
- * - No PanelRegistryService (simple metadata constant instead)
+ * Architecture:
+ * - Flexbox-based vertical panel stack
  * - CDK drag-drop for reordering
  * - Custom resize handles on CollapsiblePanelWrapper
  * - UserPreferencesService for persistence (order, collapsed, heights)
+ * - Simple metadata constants in automobile-panel-definitions.ts
  */
 @Component({
   selector: 'app-automobile-discover',

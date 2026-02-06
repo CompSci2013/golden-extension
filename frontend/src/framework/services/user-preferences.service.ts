@@ -678,46 +678,46 @@ export class UserPreferencesService {
   }
 
   // ============================================================================
-  // GoldenLayout Configuration Methods
+  // Layout Configuration Methods (Legacy - for complex layout persistence)
   // ============================================================================
 
   /**
-   * Save GoldenLayout configuration for the current domain
-   * Called when user rearranges panels in GoldenLayout
+   * Save layout configuration for the current domain
+   * Used for persisting complex layout arrangements
    *
-   * @param config - GoldenLayout ResolvedLayoutConfig to save
+   * @param config - Layout configuration object to save
    */
-  saveGoldenLayoutConfig(config: any): void {
-    const key = this.getPrefKey('goldenLayoutConfig');
+  saveLayoutConfig(config: any): void {
+    const key = this.getPrefKey('layoutConfig');
 
     // Update full preferences object
     const domain = this.currentDomain;
     if (!this.fullPreferences[domain]) {
       this.fullPreferences[domain] = {};
     }
-    this.fullPreferences[domain].goldenLayoutConfig = config;
+    this.fullPreferences[domain].layoutConfig = config;
 
     // Try saving to backend API first
     this.savePreferencesToBackend(this.fullPreferences).pipe(
       catchError(() => {
         // Fall back to localStorage
-        this.saveToLocalStorage('goldenLayoutConfig', config);
+        this.saveToLocalStorage('layoutConfig', config);
         return of(null);
       })
     ).subscribe();
   }
 
   /**
-   * Load GoldenLayout configuration for the current domain
+   * Load layout configuration for the current domain
    * Returns null if no saved configuration exists
    *
-   * @returns GoldenLayout LayoutConfig or null
+   * @returns Layout configuration or null
    */
-  loadGoldenLayoutConfig(): any | null {
+  loadLayoutConfig(): any | null {
     // First check in-memory preferences (from backend API)
     const domain = this.currentDomain;
-    if (this.fullPreferences[domain]?.goldenLayoutConfig) {
-      return this.fullPreferences[domain].goldenLayoutConfig;
+    if (this.fullPreferences[domain]?.layoutConfig) {
+      return this.fullPreferences[domain].layoutConfig;
     }
 
     // Fall back to localStorage
@@ -726,7 +726,7 @@ export class UserPreferencesService {
     }
 
     try {
-      const key = this.getPrefKey('goldenLayoutConfig');
+      const key = this.getPrefKey('layoutConfig');
       const stored = localStorage.getItem(key);
 
       if (stored) {
@@ -735,7 +735,7 @@ export class UserPreferencesService {
     } catch (e) {
       // JSON parse error or other issues
       if (isDevMode()) {
-        console.debug('[UserPreferencesService] Failed to load GoldenLayout config:', e);
+        console.debug('[UserPreferencesService] Failed to load layout config:', e);
       }
     }
 
@@ -743,15 +743,15 @@ export class UserPreferencesService {
   }
 
   /**
-   * Clear GoldenLayout configuration for the current domain
+   * Clear layout configuration for the current domain
    * Resets layout to default configuration
    */
-  clearGoldenLayoutConfig(): void {
+  clearLayoutConfig(): void {
     const domain = this.currentDomain;
 
     // Remove from in-memory preferences
     if (this.fullPreferences[domain]) {
-      delete this.fullPreferences[domain].goldenLayoutConfig;
+      delete this.fullPreferences[domain].layoutConfig;
     }
 
     // Try saving to backend API first (will remove from backend)
@@ -760,7 +760,7 @@ export class UserPreferencesService {
         // Fall back to localStorage removal
         if (this.storageAvailable) {
           try {
-            const key = this.getPrefKey('goldenLayoutConfig');
+            const key = this.getPrefKey('layoutConfig');
             localStorage.removeItem(key);
           } catch (e) {
             this.handleStorageError(e);

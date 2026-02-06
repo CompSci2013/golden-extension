@@ -2,10 +2,11 @@
  * Automobile Panel Metadata
  *
  * Simple metadata for panels on the automobile discover page.
- * This replaces the complex PanelDefinition pattern with explicit data.
+ * Uses explicit constants for panel configuration.
  *
- * Per Trial 004 design: Use simple exported constants for panel metadata.
- * The registry pattern is removed as it provides no rendering benefit at this scale.
+ * Architecture: Simple exported constants for panel metadata.
+ * The registry pattern was considered but rejected as it provides
+ * no rendering benefit at 6-panel scale (reassess at 15 panels).
  */
 
 /**
@@ -25,9 +26,21 @@ export interface PanelMetadata {
 }
 
 /**
+ * Valid panel IDs for the automobile discover page.
+ * Use this type for compile-time validation of panel IDs.
+ */
+export type AutomobilePanelId =
+  | 'query-control'
+  | 'manufacturer-model-picker'
+  | 'statistics'
+  | 'chart-body-class'
+  | 'chart-year'
+  | 'results-table';
+
+/**
  * Panel metadata keyed by panel ID
  */
-export const AUTOMOBILE_PANELS: Record<string, PanelMetadata> = {
+export const AUTOMOBILE_PANELS: Record<AutomobilePanelId, PanelMetadata> = {
   'query-control': {
     title: 'Query Control',
     defaultCollapsed: true,
@@ -76,7 +89,7 @@ export const AUTOMOBILE_PANELS: Record<string, PanelMetadata> = {
  * Default panel order
  * Panels appear in this order initially; user can reorder via drag-drop
  */
-export const AUTOMOBILE_DEFAULT_PANEL_ORDER = [
+export const AUTOMOBILE_DEFAULT_PANEL_ORDER: readonly AutomobilePanelId[] = [
   'query-control',
   'manufacturer-model-picker',
   'statistics',
@@ -87,9 +100,16 @@ export const AUTOMOBILE_DEFAULT_PANEL_ORDER = [
 
 /**
  * Get panel metadata by ID
- * @param panelId - Panel ID
- * @returns Panel metadata or undefined
+ * @param panelId - Panel ID (use AutomobilePanelId for type safety)
+ * @returns Panel metadata or undefined if invalid ID
  */
 export function getPanelMetadata(panelId: string): PanelMetadata | undefined {
-  return AUTOMOBILE_PANELS[panelId];
+  return AUTOMOBILE_PANELS[panelId as AutomobilePanelId];
+}
+
+/**
+ * Type guard to check if a string is a valid AutomobilePanelId
+ */
+export function isValidPanelId(id: string): id is AutomobilePanelId {
+  return id in AUTOMOBILE_PANELS;
 }
