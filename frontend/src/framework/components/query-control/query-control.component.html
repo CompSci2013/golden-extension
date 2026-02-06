@@ -1,0 +1,243 @@
+<div class="query-control-panel" [attr.data-testid]="environment.includeTestIds ? 'query-control-panel' : null">
+  <!-- Compact Header Bar with Dropdown and Actions -->
+  <div class="control-header">
+    <p-dropdown
+      #filterFieldDropdown
+      [options]="filterFieldOptions"
+      [(ngModel)]="selectedField"
+      placeholder="Add filter by field..."
+      [filter]="true"
+      filterPlaceholder="Search fields..."
+      (onChange)="onFieldSelected($event)"
+      (onHide)="onDropdownHide()"
+      (keydown)="onDropdownKeydown($event)"
+      [showClear]="false"
+      optionLabel="label"
+      optionValue="value"
+      styleClass="filter-field-dropdown"
+      appendTo="body"
+      [attr.data-testid]="environment.includeTestIds ? 'filter-field-dropdown' : null">
+    </p-dropdown>
+    <p-button
+      label="Clear All"
+      icon="pi pi-times"
+      (onClick)="clearAll()"
+      styleClass="p-button-secondary p-button-sm"
+      [disabled]="!hasActiveFiltersOrHighlights()">
+    </p-button>
+  </div>
+
+  <!-- Active Filters -->
+  <div *ngIf="activeFilters.length > 0" class="active-filters">
+    <label class="active-filters-label">Active Filters:</label>
+    <div class="filter-chips">
+      <p-chip
+        *ngFor="let filter of activeFilters"
+        [label]="getChipLabel(filter)"
+        [removable]="true"
+        (onRemove)="removeFilter(filter); $event.stopPropagation()"
+        (click)="onChipClick($event, filter)"
+        styleClass="filter-chip"
+        [pTooltip]="getChipTooltip(filter)"
+        tooltipPosition="top">
+      </p-chip>
+    </div>
+  </div>
+
+  <!-- Active Highlights -->
+  <div *ngIf="activeHighlights.length > 0" class="active-highlights">
+    <div class="highlights-header">
+      <label class="active-highlights-label">Active Highlights:</label>
+      <a
+        href="javascript:void(0)"
+        class="clear-highlights-link"
+        (click)="clearAllHighlights()">
+        Clear All Highlights
+      </a>
+    </div>
+    <div class="highlight-chips">
+      <p-chip
+        *ngFor="let highlight of activeHighlights"
+        [label]="getChipLabel(highlight)"
+        [removable]="true"
+        (onRemove)="removeHighlight(highlight); $event.stopPropagation()"
+        (click)="onHighlightChipClick($event, highlight)"
+        styleClass="highlight-chip"
+        [pTooltip]="getChipTooltip(highlight)"
+        tooltipPosition="top">
+      </p-chip>
+    </div>
+  </div>
+
+  <!-- Multiselect Filter Dialog -->
+  <p-dialog
+    #multiselectDialog
+    [(visible)]="showMultiselectDialog"
+    [header]="multiselectDialogTitle"
+    [modal]="true"
+    [style]="{width: '50vw', minWidth: '400px'}"
+    [closable]="true"
+    [closeOnEscape]="true"
+    [draggable]="false"
+    [resizable]="false"
+    (onShow)="onMultiselectDialogShow()"
+    (onHide)="onDialogHide()">
+
+    <ng-template pTemplate="header">
+      <span>{{ multiselectDialogTitle }}</span>
+    </ng-template>
+
+    <p class="dialog-subtitle">{{ multiselectDialogSubtitle }}</p>
+
+    <!-- Search Box with keyboard navigation -->
+    <div *ngIf="!loadingOptions && !optionsError" class="p-input-icon-left search-box">
+      <i class="pi pi-search"></i>
+      <input
+        #searchInput
+        type="text"
+        pInputText
+        [(ngModel)]="searchQuery"
+        [placeholder]="currentFilterDef?.searchPlaceholder || 'Search...'"
+        (ngModelChange)="onSearchChange($event)"
+        (keydown)="onOptionsKeydown($event)"
+        class="w-full"
+        role="combobox"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="filteredOptions.length > 0"
+        [attr.aria-controls]="'options-listbox'"
+        [attr.aria-activedescendant]="focusedOptionIndex >= 0 ? 'option-' + focusedOptionIndex : null"
+        />
+    </div>
+
+    <!-- Loading State -->
+    <div *ngIf="loadingOptions" class="loading-state">
+      <p-progressSpinner [style]="{width: '50px', height: '50px'}"></p-progressSpinner>
+      <p>Loading options...</p>
+    </div>
+
+    <!-- Error State -->
+    <div *ngIf="optionsError" class="error-state">
+      <i class="pi pi-exclamation-triangle"></i>
+      <p>{{ optionsError }}</p>
+      <p-button
+        label="Retry"
+        icon="pi pi-refresh"
+        (onClick)="retryLoadOptions()"
+        styleClass="p-button-sm">
+      </p-button>
+    </div>
+
+    <!-- Options List (WAI-ARIA Multiselect Listbox) -->
+    <div
+      *ngIf="!loadingOptions && !optionsError"
+      class="options-list"
+      role="listbox"
+      id="options-listbox"
+      aria-multiselectable="true"
+      [attr.aria-label]="currentFilterDef?.label + ' options'">
+      <div
+        *ngFor="let option of filteredOptions; let i = index"
+        class="option-item"
+        [class.focused]="isOptionFocused(i)"
+        [class.selected]="isOptionSelected(option.value)"
+        [attr.data-index]="i"
+        [id]="'option-' + i"
+        role="option"
+        [attr.aria-selected]="isOptionSelected(option.value)"
+        (click)="onOptionClick(i, option.value)">
+        <span class="option-checkbox" [class.checked]="isOptionSelected(option.value)">
+          <i *ngIf="isOptionSelected(option.value)" class="pi pi-check"></i>
+        </span>
+        <span class="option-label">{{ option.label }}</span>
+      </div>
+      <div *ngIf="filteredOptions.length === 0" class="no-results">
+        <p>No options found</p>
+      </div>
+    </div>
+
+    <!-- Selection Summary -->
+    <div *ngIf="selectedOptions.length > 0 && !loadingOptions" class="selection-summary">
+      <span>Selected ({{ selectedOptions.length }}): {{ getSelectionSummary() }}</span>
+    </div>
+
+    <ng-template pTemplate="footer">
+      <p-button
+        label="Cancel"
+        (onClick)="cancelDialog()"
+        styleClass="p-button-text p-button-secondary">
+      </p-button>
+      <p-button
+        label="Apply"
+        (onClick)="applyFilter()"
+        styleClass="p-button-primary"
+        [disabled]="selectedOptions.length === 0">
+      </p-button>
+    </ng-template>
+  </p-dialog>
+
+  <!-- Range Filter Dialog (Generic - supports integer, decimal, datetime) -->
+  <p-dialog
+    #rangeDialog
+    [(visible)]="showRangeDialog"
+    [header]="currentFilterDef?.dialogTitle || ('Select ' + (currentFilterDef?.label || 'Range'))"
+    [modal]="true"
+    [style]="{width: '500px'}"
+    [closable]="true"
+    [closeOnEscape]="true"
+    [draggable]="false"
+    [resizable]="false"
+    styleClass="query-control-range-dialog"
+    (onShow)="onRangeDialogShow()"
+    (onHide)="onDialogHide()">
+
+    <p class="dialog-subtitle">{{ currentFilterDef?.dialogSubtitle || 'Select a range to filter results.' }}</p>
+
+    <!-- Range Inputs (config-driven labels and formatting) -->
+    <div class="range-inputs">
+      <div class="p-field">
+        <label for="rangeMin">{{ currentRangeConfig?.minLabel || 'Minimum' }}</label>
+        <p-inputNumber
+          id="rangeMin"
+          [(ngModel)]="rangeMin"
+          [min]="availableRange.min"
+          [max]="availableRange.max"
+          [useGrouping]="getRangeUseGrouping()"
+          [placeholder]="currentRangeConfig?.minPlaceholder || ''"
+          [showButtons]="true"
+          [step]="getRangeStep()"
+          [minFractionDigits]="getRangeDecimalPlaces()"
+          [maxFractionDigits]="getRangeDecimalPlaces()">
+        </p-inputNumber>
+      </div>
+      <div class="p-field">
+        <label for="rangeMax">{{ currentRangeConfig?.maxLabel || 'Maximum' }}</label>
+        <p-inputNumber
+          id="rangeMax"
+          [(ngModel)]="rangeMax"
+          [min]="rangeMin || availableRange.min"
+          [max]="availableRange.max"
+          [useGrouping]="getRangeUseGrouping()"
+          [placeholder]="currentRangeConfig?.maxPlaceholder || ''"
+          [showButtons]="true"
+          [step]="getRangeStep()"
+          [minFractionDigits]="getRangeDecimalPlaces()"
+          [maxFractionDigits]="getRangeDecimalPlaces()">
+        </p-inputNumber>
+      </div>
+    </div>
+
+    <ng-template pTemplate="footer">
+      <p-button
+        label="Cancel"
+        (onClick)="cancelDialog()"
+        styleClass="p-button-text p-button-secondary">
+      </p-button>
+      <p-button
+        label="Apply"
+        (onClick)="applyRange()"
+        styleClass="p-button-primary"
+        [disabled]="rangeMin === null && rangeMax === null">
+      </p-button>
+    </ng-template>
+  </p-dialog>
+</div>

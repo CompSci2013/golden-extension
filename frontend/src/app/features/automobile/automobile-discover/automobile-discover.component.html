@@ -1,0 +1,160 @@
+<div class="discover-container">
+  <!-- Header -->
+  <div class="discover-header">
+    <h1>Automobile Discovery</h1>
+    <span class="results-count">{{ resourceService.totalResults$ | async }} {{ (resourceService.totalResults$ | async) === 1 ? 'result' : 'results' }}</span>
+  </div>
+
+  <!-- Draggable Panels Container -->
+  <div cdkDropList (cdkDropListDropped)="onPanelDrop($event)" class="panels-container">
+    <div *ngFor="let panelId of panelOrder; trackBy: trackByPanelId" class="panel-wrapper" cdkDrag [attr.id]="'panel-' + panelId">
+      <!-- Drag Handle -->
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <div cdkDragHandle class="drag-handle">
+            <i class="pi pi-bars"></i>
+          </div>
+          <h3 class="panel-title">{{ getPanelTitle(panelId) }}</h3>
+        </div>
+        <div class="panel-actions">
+          <button
+            pButton
+            type="button"
+            [icon]="isPanelCollapsed(panelId) ? 'pi pi-chevron-right' : 'pi pi-chevron-down'"
+            class="p-button-sm p-button-text"
+            (click)="togglePanelCollapse(panelId)"
+            [pTooltip]="isPanelCollapsed(panelId) ? 'Expand' : 'Collapse'"
+            tooltipPosition="left">
+          </button>
+          <button
+            *ngIf="!isPanelPoppedOut(panelId)"
+            pButton
+            type="button"
+            icon="pi pi-external-link"
+            class="p-button-sm p-button-text"
+            [attr.id]="'popout-' + panelId"
+            (click)="popOutPanel(panelId, getPanelType(panelId))"
+            pTooltip="Pop out to separate window"
+            tooltipPosition="left">
+          </button>
+        </div>
+      </div>
+      <!-- Panel Content -->
+      <div *ngIf="!isPanelCollapsed(panelId)">
+        <!-- Query Control -->
+        <ng-container *ngIf="panelId === 'query-control'">
+          <div *ngIf="!isPanelPoppedOut('query-control'); else queryControlPoppedOut">
+            <app-query-control
+              [domainConfig]="domainConfig"
+              (urlParamsChange)="onUrlParamsChange($event)"
+              (clearAllFilters)="onClearAllFilters()">
+            </app-query-control>
+          </div>
+          <ng-template #queryControlPoppedOut>
+            <div class="popout-placeholder">
+              <i class="pi pi-external-link"></i>
+              <span>Query Control is open in a separate window</span>
+            </div>
+          </ng-template>
+        </ng-container>
+        <!-- Manufacturer-Model Picker -->
+        <ng-container *ngIf="panelId === 'manufacturer-model-picker'">
+          <div *ngIf="!isPanelPoppedOut('manufacturer-model-picker'); else pickerPoppedOut">
+            <app-base-picker
+              [configId]="pickerConfigId"
+              (selectionChange)="onPickerSelectionChangeAndUpdateUrl($event)">
+            </app-base-picker>
+          </div>
+          <ng-template #pickerPoppedOut>
+            <div class="popout-placeholder">
+              <i class="pi pi-external-link"></i>
+              <span>Manufacturer-Model Picker is open in a separate window</span>
+            </div>
+          </ng-template>
+        </ng-container>
+        <!-- Statistics Panel 1 (Manufacturer & Top Models) -->
+        <ng-container *ngIf="panelId === 'statistics-1'">
+          <div *ngIf="!isPanelPoppedOut('statistics-1'); else stats1PoppedOut">
+            <app-statistics-panel-2
+              [domainConfig]="domainConfig"
+              [chartIds]="getChartIdsForPanel('statistics-1')"
+              [isPanelPoppedOut]="isPanelPoppedOut.bind(this)"
+              (chartPopOut)="onChartPopOut($event)">
+            </app-statistics-panel-2>
+          </div>
+          <ng-template #stats1PoppedOut>
+            <div class="popout-placeholder">
+              <i class="pi pi-external-link"></i>
+              <span>Statistics is open in a separate window</span>
+            </div>
+          </ng-template>
+        </ng-container>
+        <!-- Dockview Statistics Panel (Manufacturer & Top Models in tabs) -->
+        <ng-container *ngIf="panelId === 'dockview-statistics'">
+          <div *ngIf="!isPanelPoppedOut('dockview-statistics'); else dockviewPoppedOut">
+            <app-dockview-statistics-panel
+              [domainConfig]="domainConfig"
+              [chartIds]="['manufacturer', 'top-models']"
+              [isPanelPoppedOut]="isPanelPoppedOut.bind(this)"
+              (chartPopOut)="onDockviewChartPopOut($event)">
+            </app-dockview-statistics-panel>
+          </div>
+          <ng-template #dockviewPoppedOut>
+            <div class="popout-placeholder">
+              <i class="pi pi-external-link"></i>
+              <span>Dockview Statistics is open in a separate window</span>
+            </div>
+          </ng-template>
+        </ng-container>
+        <!-- Body Class Chart (standalone) -->
+        <ng-container *ngIf="panelId === 'chart-body-class'">
+          <div *ngIf="!isPanelPoppedOut('chart-body-class') && getChartDataSource('body-class') as bodyClassDataSource; else bodyClassPoppedOut">
+            <app-base-chart
+              [dataSource]="bodyClassDataSource"
+              [statistics]="resourceService.statistics$ | async"
+              [highlights]="resourceService.highlights$ | async"
+              [selectedValue]="null"
+              (chartClick)="onStandaloneChartClick($event, bodyClassDataSource)">
+            </app-base-chart>
+          </div>
+          <ng-template #bodyClassPoppedOut>
+            <div class="popout-placeholder">
+              <i class="pi pi-external-link"></i>
+              <span>Vehicles by Body Class is open in a separate window</span>
+            </div>
+          </ng-template>
+        </ng-container>
+        <!-- Year Chart (standalone) -->
+        <ng-container *ngIf="panelId === 'chart-year'">
+          <div *ngIf="!isPanelPoppedOut('chart-year') && getChartDataSource('year') as yearDataSource; else yearPoppedOut">
+            <app-base-chart
+              [dataSource]="yearDataSource"
+              [statistics]="resourceService.statistics$ | async"
+              [highlights]="resourceService.highlights$ | async"
+              [selectedValue]="null"
+              (chartClick)="onStandaloneChartClick($event, yearDataSource)">
+            </app-base-chart>
+          </div>
+          <ng-template #yearPoppedOut>
+            <div class="popout-placeholder">
+              <i class="pi pi-external-link"></i>
+              <span>Vehicles by Year is open in a separate window</span>
+            </div>
+          </ng-template>
+        </ng-container>
+        <!-- Results Table -->
+        <ng-container *ngIf="panelId === 'results-table'">
+          <div *ngIf="!isPanelPoppedOut('results-table'); else resultsTablePoppedOut">
+            <app-dynamic-results-table [domainConfig]="domainConfig"></app-dynamic-results-table>
+          </div>
+          <ng-template #resultsTablePoppedOut>
+            <div class="popout-placeholder">
+              <i class="pi pi-external-link"></i>
+              <span>Results Table is open in a separate window</span>
+            </div>
+          </ng-template>
+        </ng-container>
+      </div>
+    </div>
+  </div>
+</div>

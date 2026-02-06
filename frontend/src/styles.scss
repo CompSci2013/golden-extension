@@ -1,0 +1,87 @@
+/* PrimeNG 14 Theme and Component Styles */
+@import "primeng/resources/themes/lara-dark-teal/theme.css";
+@import "primeng/resources/primeng.min.css";
+@import "primeicons/primeicons.css";
+
+/* KaTeX CSS for LaTeX rendering in AI chat */
+@import "katex/dist/katex.min.css";
+
+/* Global Styles */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-family);
+  background-color: #3c3c3c; // Dark gray background (VS theme)
+  color: #ffffff; // White text for better readability
+
+  // Pop-out windows: no scrollbars, fill viewport
+  &.popout-body {
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+}
+
+// Pop-out windows: hide scrollbars at html level
+html.popout-html {
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+
+  // Override app-content overflow for pop-outs
+  .app-content {
+    overflow: hidden !important;
+    height: 100vh !important;
+  }
+}
+
+
+// Query Control Range Dialog Styles
+// These need to be global because PrimeNG dialogs append to body
+.query-control-range-dialog {
+  // Fix dialog content height - ensure content area expands to fit children
+  .p-dialog-content {
+    overflow: visible !important;
+    height: auto !important;
+    min-height: fit-content;
+  }
+
+  .range-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1rem;
+
+    .p-field {
+      display: flex;
+      flex-direction: column;
+
+      label {
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      p-inputnumber {
+        width: 100%;
+
+        .p-inputnumber {
+          width: 100%;
+        }
+
+        input {
+          width: 100%;
+        }
+      }
+    }
+  }
+
+  .dialog-subtitle {
+    margin: 0 0 1rem 0;
+    color: #cccccc;
+    font-size: 0.95rem;
+  }
+}

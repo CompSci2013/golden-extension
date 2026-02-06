@@ -1,0 +1,47 @@
+.popout-container {
+  padding: 10px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.popout-content {
+  flex: 1;
+  overflow: auto;
+
+  // Chart fills container
+  app-base-chart {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  // Statistics-2 fills container
+  app-statistics-panel-2 {
+    display: block;
+    overflow: hidden;
+
+    .statistics-content,
+    .chart-grid {
+      overflow: hidden;
+    }
+  }
+}
+
+.unknown-type {
+  padding: 2rem;
+  text-align: center;
+  color: #999;
+
+  p {
+    margin: 0.5rem 0;
+  }
+}
+
+hr {
+  margin: 0.5rem 0;
+  border: none;
+  border-top: 1px solid #ddd;
+}

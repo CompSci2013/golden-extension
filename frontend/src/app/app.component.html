@@ -1,0 +1,27 @@
+<!-- Global Toast Notifications -->
+<p-toast key="app-toast" position="top-right"></p-toast>
+
+<!-- Navigation Banner - Hidden in pop-out windows -->
+<header class="app-header" *ngIf="!isPopOut">
+  <a routerLink="/" class="home-link">🏠 Home</a>
+  <!-- Domain Navigation TieredMenu with Flyout Submenus -->
+  <a
+    #menuButton
+    class="domains-link"
+    (click)="toggleMenu($event)">
+    📚 Domains
+  </a>
+  <p-tieredMenu
+    #menu
+    [model]="domainMenuItems"
+    styleClass="domain-menu"
+    [popup]="true"
+    [appendTo]="'body'">
+  </p-tieredMenu>
+  <span class="version-label">v{{ version }}</span>
+</header>
+
+<!-- Application Content -->
+<main class="app-content">
+  <router-outlet></router-outlet>
+</main>

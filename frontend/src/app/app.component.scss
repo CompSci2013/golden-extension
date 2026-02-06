@@ -1,0 +1,101 @@
+.app-header {
+  background-color: #2a2a2a;
+  padding: 0.5rem 1rem;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 2rem;
+  border-bottom: 1px solid #444;
+  height: 60px;
+
+  .version-label {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: #888;
+    align-self: flex-end;
+    padding-bottom: 0.25rem;
+  }
+
+  .home-link,
+  .domains-link {
+    color: #ffffff;
+    text-decoration: none;
+    font-size: 1.2rem;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      color: #64c8ff;
+    }
+  }
+
+}
+
+// PrimeNG 14 TieredMenu popup styling (global since appendTo="body")
+::ng-deep .domain-menu.p-tieredmenu {
+  background-color: #3c3c3c;
+  border: 1px solid #64c8ff;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  padding: 0;
+
+  .p-tieredmenu-root-list,
+  .p-submenu-list {
+    background-color: #3c3c3c;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .p-menuitem {
+    margin: 0;
+
+    > .p-menuitem-link {
+      padding: 0.75rem 1rem;
+      color: #ffffff;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-bottom: 1px solid #444;
+
+      .p-menuitem-text {
+        color: #ffffff;
+      }
+
+      .p-menuitem-icon,
+      .p-submenu-icon {
+        color: #ffffff;
+      }
+
+      &:hover {
+        background-color: #4a4a4a;
+
+        .p-menuitem-text,
+        .p-menuitem-icon,
+        .p-submenu-icon {
+          color: #64c8ff;
+        }
+      }
+    }
+
+    &:last-child > .p-menuitem-link {
+      border-bottom: none;
+    }
+  }
+
+  // Nested submenu panels
+  .p-submenu-list {
+    background-color: #3c3c3c;
+    border: 1px solid #64c8ff;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  }
+}
+
+.app-content {
+  height: calc(100vh - 60px); /* Adjust based on header height */
+  overflow-y: auto;
+}
+

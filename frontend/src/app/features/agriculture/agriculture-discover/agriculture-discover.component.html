@@ -1,0 +1,130 @@
+<div class="discover-container">
+  <!-- Header -->
+  <div class="discover-header">
+    <h1><span class="header-icon">🌱</span> Agriculture Discovery</h1>
+    <p class="subtitle">Explore crop yields and agricultural data across regions (URL-First Architecture)</p>
+  </div>
+
+  <!-- Query Control - Filter Management -->
+  <div class="query-control-panel" *ngIf="!isPanelPoppedOut('query-control')">
+    <app-query-control
+      [domainConfig]="domainConfig"
+      (urlParamsChange)="onUrlParamsChange($event)"
+      (clearAllFilters)="onClearAllFilters()">
+    </app-query-control>
+  </div>
+
+  <!-- Statistics Cards - Using framework service data -->
+  <div class="statistics-row">
+    <div class="stat-card">
+      <div class="stat-icon">📊</div>
+      <div class="stat-content">
+        <span class="stat-value">{{ (resourceService.statistics$ | async)?.totalRecords || 0 }}</span>
+        <span class="stat-label">Total Records</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🌾</div>
+      <div class="stat-content">
+        <span class="stat-value">{{ (resourceService.statistics$ | async)?.totalAcres || 0 | number }}</span>
+        <span class="stat-label">Total Acres</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📈</div>
+      <div class="stat-content">
+        <span class="stat-value">{{ (resourceService.statistics$ | async)?.avgYield || 0 | number:'1.1-1' }}</span>
+        <span class="stat-label">Avg Yield (bushels)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Grid -->
+  <div class="content-grid">
+    <!-- Chart Panel - Crop Distribution -->
+    <div class="chart-panel" *ngIf="!isPanelPoppedOut('chart-crop') && getChartDataSource('crop') as cropDataSource">
+      <div class="panel-header">
+        <h2>Distribution by Crop</h2>
+        <div class="panel-actions">
+          <button
+            pButton
+            type="button"
+            icon="pi pi-external-link"
+            class="p-button-text p-button-sm"
+            pTooltip="Pop out chart"
+            (click)="onChartPopOut('crop')">
+          </button>
+        </div>
+      </div>
+      <div class="chart-container">
+        <app-base-chart
+          chartId="crop"
+          [dataSource]="cropDataSource"
+          [statistics]="resourceService.statistics$ | async"
+          [highlights]="resourceService.highlights$ | async"
+          (popOut)="onChartPopOut('crop')"
+          (chartClick)="onStandaloneChartClick($event, cropDataSource)">
+        </app-base-chart>
+      </div>
+    </div>
+
+    <!-- Chart Panel - Region Distribution -->
+    <div class="chart-panel" *ngIf="!isPanelPoppedOut('chart-region') && getChartDataSource('region') as regionDataSource">
+      <div class="panel-header">
+        <h2>Distribution by Region</h2>
+        <div class="panel-actions">
+          <button
+            pButton
+            type="button"
+            icon="pi pi-external-link"
+            class="p-button-text p-button-sm"
+            pTooltip="Pop out chart"
+            (click)="onChartPopOut('region')">
+          </button>
+        </div>
+      </div>
+      <div class="chart-container">
+        <app-base-chart
+          chartId="region"
+          [dataSource]="regionDataSource"
+          [statistics]="resourceService.statistics$ | async"
+          [highlights]="resourceService.highlights$ | async"
+          (popOut)="onChartPopOut('region')"
+          (chartClick)="onStandaloneChartClick($event, regionDataSource)">
+        </app-base-chart>
+      </div>
+    </div>
+  </div>
+
+  <!-- Data Table -->
+  <div class="table-panel" *ngIf="!isPanelPoppedOut('results-table'); else resultsTablePoppedOut">
+    <div class="panel-header">
+      <h2>Crop Data</h2>
+      <div class="panel-actions">
+        <span class="record-count" *ngIf="resourceService.totalResults$ | async as total">
+          {{ total }} records
+        </span>
+        <button
+          pButton
+          type="button"
+          icon="pi pi-external-link"
+          class="p-button-text p-button-sm"
+          pTooltip="Pop out table"
+          (click)="onTablePopOut()">
+        </button>
+      </div>
+    </div>
+    <app-dynamic-results-table [domainConfig]="domainConfig"></app-dynamic-results-table>
+  </div>
+  <ng-template #resultsTablePoppedOut>
+    <div class="table-panel popout-placeholder">
+      <i class="pi pi-external-link"></i>
+      <span>Results Table is open in a separate window</span>
+    </div>
+  </ng-template>
+
+  <!-- Back Link -->
+  <div class="back-link">
+    <a routerLink="/agriculture" class="back-button">← Back to Agriculture Home</a>
+  </div>
+</div>
