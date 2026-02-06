@@ -123,6 +123,11 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
    */
   chartTitles: Map<string, string> = new Map();
 
+  /**
+   * Map of chartId to DOM element for Dockview panel creation
+   */
+  private chartElementsMap: Map<string, HTMLElement> = new Map();
+
   constructor(
     private readonly resourceService: ResourceManagementService<any, any, any>,
     private readonly urlState: UrlStateService,
@@ -171,11 +176,12 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
         this.cdr.markForCheck();
       });
 
-    // Subscribe to popped out panels changes to trigger re-render
+    // Subscribe to popped out panels changes to update Dockview layout
     if (this.poppedOutPanels$) {
       this.poppedOutPanels$
         .pipe(takeUntil(this.destroy$))
         .subscribe(() => {
+          this.updateDockviewPanels();
           this.cdr.markForCheck();
         });
     }
@@ -234,15 +240,13 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
     console.log('[DockviewStats] chartIds:', this.chartIds);
     console.log('[DockviewStats] chartElements count:', this.chartElements?.length);
 
-    // Map to store chart elements by their ID
-    const chartElementsMap = new Map<string, HTMLElement>();
-
-    // Find all chart wrapper elements
+    // Build chart elements map (stored at class level for reuse)
+    this.chartElementsMap.clear();
     this.chartElements.forEach(el => {
       const chartId = el.nativeElement.getAttribute('data-chart-id');
       console.log('[DockviewStats] Found chart element:', chartId);
       if (chartId) {
-        chartElementsMap.set(chartId, el.nativeElement);
+        this.chartElementsMap.set(chartId, el.nativeElement);
       }
     });
 
@@ -254,7 +258,7 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
       theme: themeDark,
       createComponent: (options): IContentRenderer => {
         const chartId = options.id;
-        const chartElement = chartElementsMap.get(chartId);
+        const chartElement = this.chartElementsMap.get(chartId);
 
         // Create a wrapper element for the panel content
         const wrapper = document.createElement('div');
@@ -286,8 +290,28 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
       }
     });
 
-    // Add panels for each chart - side by side layout
-    this.chartIds.forEach((chartId, index) => {
+    // Add panels for charts that are not popped out
+    this.addVisiblePanels();
+
+    // Force layout calculation after panels are added
+    const rect = container.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      this.dockviewApi!.layout(rect.width, rect.height);
+    }
+
+    this.cdr.markForCheck();
+  }
+
+  /**
+   * Add Dockview panels for charts that are not currently popped out
+   */
+  private addVisiblePanels(): void {
+    if (!this.dockviewApi) return;
+
+    const visibleCharts = this.chartIds.filter(id => !this.isChartPoppedOut(id));
+    let firstPanelId: string | null = null;
+
+    visibleCharts.forEach((chartId, index) => {
       const title = this.chartTitles.get(chartId) || chartId;
 
       if (index === 0) {
@@ -297,27 +321,85 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
           title: title,
           component: 'chart'
         });
-      } else {
+        firstPanelId = chartId;
+      } else if (firstPanelId) {
         // Subsequent panels - add to the right of the first panel
         this.dockviewApi!.addPanel({
           id: chartId,
           title: title,
           component: 'chart',
           position: {
-            referencePanel: this.chartIds[0],
+            referencePanel: firstPanelId,
             direction: 'right'
           }
         });
       }
     });
+  }
 
-    // Force layout calculation after panels are added
+  /**
+   * Update Dockview panels when popout state changes
+   * Removes panels for popped-out charts, adds panels for returned charts
+   */
+  private updateDockviewPanels(): void {
+    if (!this.dockviewApi) return;
+
+    const container = this.dockviewContainer.nativeElement;
+
+    // Get current panels in Dockview
+    const currentPanelIds = new Set<string>();
+    this.dockviewApi.panels.forEach(panel => {
+      currentPanelIds.add(panel.id);
+    });
+
+    // Determine which charts should be visible
+    const visibleChartIds = this.chartIds.filter(id => !this.isChartPoppedOut(id));
+    const visibleSet = new Set(visibleChartIds);
+
+    // Remove panels that are now popped out
+    currentPanelIds.forEach(panelId => {
+      if (!visibleSet.has(panelId)) {
+        const panel = this.dockviewApi!.getPanel(panelId);
+        if (panel) {
+          this.dockviewApi!.removePanel(panel);
+        }
+      }
+    });
+
+    // Add panels that have returned from popout
+    visibleChartIds.forEach((chartId, index) => {
+      if (!currentPanelIds.has(chartId)) {
+        const title = this.chartTitles.get(chartId) || chartId;
+        const existingPanels = this.dockviewApi!.panels;
+
+        if (existingPanels.length === 0) {
+          // No panels exist, add as first panel
+          this.dockviewApi!.addPanel({
+            id: chartId,
+            title: title,
+            component: 'chart'
+          });
+        } else {
+          // Add to the right of the last existing panel
+          const lastPanel = existingPanels[existingPanels.length - 1];
+          this.dockviewApi!.addPanel({
+            id: chartId,
+            title: title,
+            component: 'chart',
+            position: {
+              referencePanel: lastPanel.id,
+              direction: 'right'
+            }
+          });
+        }
+      }
+    });
+
+    // Force layout recalculation
     const rect = container.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      this.dockviewApi!.layout(rect.width, rect.height);
+      this.dockviewApi.layout(rect.width, rect.height);
     }
-
-    this.cdr.markForCheck();
   }
 
   // ============================================================================
@@ -361,9 +443,9 @@ export class DockviewStatisticsPanelComponent implements OnInit, AfterViewInit, 
   }
 
   /**
-   * Check if a chart is popped out (uses dockview-chart- prefix)
+   * Check if a chart is popped out (uses chart- prefix to match automobile-discover)
    */
   isChartPoppedOut(chartId: string): boolean {
-    return this.isPanelPoppedOut(`dockview-chart-${chartId}`);
+    return this.isPanelPoppedOut(`chart-${chartId}`);
   }
 }
